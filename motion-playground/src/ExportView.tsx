@@ -44,6 +44,7 @@ function renderCard(
   // __start:让卡内视频知道自己相对整条时间轴的起点
   // __t/__end:让时间感知卡(章节条/字幕层)拿到时间轴当前秒和自己的终点
   const params: Record<string, unknown> = { ...card.params, __start: card.start ?? 0, __t: t, __end: card.end };
+  if (card.kind === "waterfall-bridge" && typeof params.start !== "string") delete params.start;
   // 运镜卡的口播:单卡没传就用全局口播(doc.cam),按时间轴自动对位
   if (cam && !params.camSrc) params.camSrc = cam;
   // 每卡缩放/倍速 × 全局值,和 Studio 预览一致

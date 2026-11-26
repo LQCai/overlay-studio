@@ -1,7 +1,17 @@
 /* ── waterfall-bridge 瀑布图 ── */
-.nv-wf-plate { padding: 24px 28px 18px; }
-.nv-wf-title { font-size: 30px; font-weight: 800; white-space: nowrap; margin-bottom: 44px; }
-.nv-wf-chart { position: relative; }
+.nv-wf-plate {
+  padding: 24px 28px 18px;
+  box-sizing: border-box;
+  max-width: var(--nv-max-plate-w, 580px);
+}
+.nv-wf-title {
+  font-size: 30px;
+  font-weight: 800;
+  line-height: 1.25;
+  max-width: 100%;
+  margin-bottom: 44px;
+}
+.nv-wf-chart { position: relative; max-width: 100%; margin: 0 auto; }
 .nv-wf-svg { display: block; overflow: visible; }
 .nv-wf-grid { stroke: var(--nv-line); stroke-width: 1; stroke-dasharray: 2 6; }
 .nv-wf-axis { stroke: var(--nv-faint); stroke-width: 2; }

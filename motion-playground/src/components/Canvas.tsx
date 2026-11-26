@@ -417,6 +417,9 @@ export function Canvas({
                   __start: card.start,
                   __end: card.end,
                 };
+                if (card.kind === "waterfall-bridge" && typeof cardParams.start !== "string") {
+                  delete cardParams.start;
+                }
                 // 退场淡出:卡片走到 end 就被卸掉,先在这最后一小段把它淡走
                 const outro = now === undefined ? 1 : outroFade(now, card);
                 return (

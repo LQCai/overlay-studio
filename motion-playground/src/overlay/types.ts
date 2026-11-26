@@ -115,6 +115,11 @@ export function parseOverlay(raw: unknown): {
       ids.add(id);
       // 特效默认值垫底,JSON 里的参数覆盖
       const params = { ...def.defaults, ...(c.params ?? {}) };
+      if (c.kind === "waterfall-bridge") {
+        const p = params as Record<string, unknown>;
+        if (typeof p.start === "string" && !p.bridgeStart) p.bridgeStart = p.start;
+        if ("start" in p) delete p.start;
+      }
       const seg = typeof c.seg === "string" && c.seg ? c.seg : undefined;
       const lintOff =
         c.lintOff === true

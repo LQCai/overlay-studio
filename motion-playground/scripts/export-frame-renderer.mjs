@@ -29,12 +29,52 @@ export async function advanceVirtualFrame(client, intervalMs, timeoutMs = 30_000
   }
 }
 
-async function awaitVideoFrames(page, timeoutMs) {
+/** 虚拟时钟暂停时 Chrome 仍会挂起部分 <img> 网络/解码;等帧图时必须短暂放开网络 fetch。 */
+async function awaitVideoFrames(page, client, timeoutMs) {
   const start = performance.now();
-  while (await page.evaluate(() => window.__pendingVidFrames?.() ?? 0)) {
-    if (performance.now() - start >= timeoutMs)
-      throw new Error("本帧视频图片未就绪,已停止导出;请检查素材和抽帧缓存后重试");
-    await new Promise((resolve) => setTimeout(resolve, 10));
+  await client.send("Emulation.setVirtualTimePolicy", { policy: "pauseIfNetworkFetchesPending" }).catch(() => {});
+  try {
+    for (;;) {
+      const pending = await page.evaluate(async () => {
+        const count = window.__pendingVidFrames?.() ?? 0;
+        if (!count) return 0;
+        const imgs = Array.from(document.querySelectorAll("img[data-fx-vidimg]")).filter(
+          (im) => im.getAttribute("src") && (!im.complete || !im.naturalWidth),
+        );
+        if (imgs.length) {
+          await Promise.all(
+            imgs.map((im) =>
+              typeof im.decode === "function"
+                ? im.decode().catch(() => {})
+                : new Promise((resolve) => {
+                    if (im.complete && im.naturalWidth) resolve();
+                    else {
+                      im.addEventListener("load", () => resolve(), { once: true });
+                      im.addEventListener("error", () => resolve(), { once: true });
+                    }
+                  }),
+            ),
+          );
+        }
+        return window.__pendingVidFrames?.() ?? count;
+      });
+      if (!pending) break;
+      if (performance.now() - start >= timeoutMs) {
+        const detail = await page.evaluate(() => {
+          const bad = Array.from(document.querySelectorAll("img[data-fx-vidimg]")).filter(
+            (im) => im.getAttribute("src") && (!im.complete || !im.naturalWidth),
+          );
+          return bad.map((im) => im.getAttribute("src") || "").slice(0, 3).join(" · ");
+        });
+        const hint = detail ? `未加载: ${detail}` : "";
+        throw new Error(
+          `本帧视频图片未就绪,已停止导出;请删除 public/_fxframes 口播抽帧缓存后重试。${hint}`,
+        );
+      }
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+  } finally {
+    await client.send("Emulation.setVirtualTimePolicy", { policy: "pause" }).catch(() => {});
   }
 }
 
@@ -66,7 +106,7 @@ export function createExportFrameRenderer({ page, client, fps, fastPng = false,
             window.__setExportT(t);
             window.__seekVideos?.(t);
           }, clock.time(current));
-          await awaitVideoFrames(page, resourceTimeoutMs);
+          await awaitVideoFrames(page, client, resourceTimeoutMs);
           await advanceVirtualFrame(client, clock.intervalMs, frameTimeoutMs);
           const tB = performance.now();
           // Preserve the published animation stepping; speed/currentTime semantics
@@ -81,7 +121,7 @@ export function createExportFrameRenderer({ page, client, fps, fastPng = false,
           }, clock.intervalMs);
           // Newly mounted cards may have created video images during this frame.
           await page.evaluate((t) => window.__seekVideos?.(t), clock.time(current));
-          await awaitVideoFrames(page, resourceTimeoutMs);
+          await awaitVideoFrames(page, client, resourceTimeoutMs);
           const tC = performance.now();
           const png = await captureFrame(current === frameIndex ? file : undefined, clock.time(current));
           const tD = performance.now();

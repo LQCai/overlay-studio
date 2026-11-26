@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import "./ffmpeg-path.mjs";
 import {stageSize} from '../src/overlay/stage-size.mjs';
 import { blankFrameCandidate, createBlankFrameCapture } from "./blank-frame-cache.mjs";
 import { frameProgressReporter } from "./export-progress.mjs";
@@ -193,9 +194,30 @@ async function extractVideoFrames(need, allowRanges = true, allowSeek = true) {
     const rangeKey = ranges ? `${prefix}${rangeCacheSuffix(ranges)}` : null;
     const existingRange = rangeKey && readVideoFrameCache(path.join(cacheRoot, rangeKey), required);
     const key = reusable?.key ?? (ranges ? (existingRange || !seekSec ? rangeKey : `${rangeKey}-seek-v1`) : `${prefix}${Math.ceil(useSec)}s`);
+    // 同一条口播视频只保留与本次 ranges 哈希一致的缓存,避免误复用过期的单段抽帧目录。
+    if (ranges && fs.existsSync(cacheRoot)) {
+      for (const name of fs.readdirSync(cacheRoot)) {
+        if (name.startsWith(prefix) && name !== key && !name.startsWith(key + "-")) {
+          cleanupPartial(path.join(cacheRoot, name), true);
+        }
+      }
+    }
     const dir = path.join(cacheRoot, key);
     const manifestFile = path.join(dir, "manifest.json");
     let count = reusable?.count ?? prepareVideoFrameCache(dir, required);
+    if (count && ranges?.length && fs.existsSync(manifestFile)) {
+      try {
+        const cached = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
+        if (JSON.stringify(cached.ranges) !== JSON.stringify(ranges)) {
+          cleanupPartial(dir, true);
+          count = 0;
+          console.log(`vid-frames: 抽帧缓存与当前口播时间段不一致,已作废并重抽: ${rel}`);
+        }
+      } catch {
+        cleanupPartial(dir, true);
+        count = 0;
+      }
+    }
     if (!count) {
       console.log(`extracting video frames: ${rel} (${extractSec.toFixed(1)}s @ ${fps}fps)...`);
       if (seekSec) console.log(`video seek: skipping prefix before ${seekSec}s: ${rel}`);

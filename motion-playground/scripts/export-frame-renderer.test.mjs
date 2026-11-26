@@ -15,7 +15,7 @@ function fixture({ pending = 0, shotError, sendError } = {}) {
     async evaluate(fn, value) {
       const priorWindow = globalThis.window, priorDocument = globalThis.document;
       globalThis.window = { __setExportT: t => times.push(t), __seekVideos() {}, __pendingVidFrames: () => pending };
-      globalThis.document = { getAnimations: () => [] };
+      globalThis.document = { querySelectorAll: () => [], getAnimations: () => [] };
       try { return fn(value); }
       finally { globalThis.window = priorWindow; globalThis.document = priorDocument; }
     },

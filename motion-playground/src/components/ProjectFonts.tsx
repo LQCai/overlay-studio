@@ -10,7 +10,7 @@ export function ProjectFonts({ assets }: { assets?: ProjectFont[] }) {
   useEffect(() => {
     const faces: FontFace[] = [];
     for (const font of assets ?? []) {
-      if (!font.url.startsWith("/_projects/")) continue;
+      if (!font.url.startsWith("/_projects/") && !font.url.startsWith("/_workspace/")) continue;
       try {
         const face = new FontFace(font.family, "url(" + JSON.stringify(font.url) + ")", {
           weight: /^[1-9]00$/.test(font.weight ?? "") ? font.weight : "400",

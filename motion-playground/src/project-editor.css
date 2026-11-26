@@ -28,6 +28,104 @@
   width: 100%;
   box-sizing: border-box;
 }
+.project-switcher-current {
+  margin: 0 0 0.75rem;
+  font-size: 0.92rem;
+}
+.project-switcher-list {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  max-height: 280px;
+  overflow: auto;
+  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  border-radius: 8px;
+}
+.project-switcher-row {
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 50%, transparent);
+}
+.project-switcher-row:last-child {
+  border-bottom: 0;
+}
+.project-switcher-item {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto auto;
+  gap: 0.15rem 0.75rem;
+  padding: 0.55rem 0.75rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.project-switcher-item.is-on {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.project-switcher-item:not(.is-on):hover {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.project-switcher-item.is-on {
+  cursor: default;
+}
+.project-switcher-open {
+  flex-shrink: 0;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 0.5rem;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.project-switcher-open:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.project-switcher-open:disabled {
+  opacity: 0.5;
+}
+.project-switcher-name {
+  grid-column: 1;
+  font-weight: 600;
+}
+.project-switcher-folder {
+  grid-column: 1;
+  font-size: 0.78rem;
+  opacity: 0.72;
+  font-family: ui-monospace, monospace;
+}
+.project-switcher-meta {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  font-size: 0.82rem;
+  opacity: 0.7;
+  white-space: nowrap;
+}
+.project-switcher-empty {
+  padding: 0.75rem;
+  opacity: 0.75;
+}
+.project-switcher-hint {
+  margin: 0 0 0.5rem;
+  font-size: 0.88rem;
+  color: var(--mint, #6ee7b7);
+}
+.project-switcher-new {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
 .project-dialog footer {
   display: flex;
   justify-content: flex-end;

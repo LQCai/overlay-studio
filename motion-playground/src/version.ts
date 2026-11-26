@@ -9,4 +9,4 @@
 export const VERSION_LABEL = "v1.4.0";
 
 /** 鼠标悬停时的一行详情 */
-export const VERSION_TITLE = "免费版 · 源码公开";
+export const VERSION_TITLE = "Overlay Studio";

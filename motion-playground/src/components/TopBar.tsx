@@ -1,5 +1,4 @@
 import { VERSION_LABEL, VERSION_TITLE } from "../version";
-import { PROMO_URL } from "../promo";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ACCENT_OPTIONS } from "../effects/hud/accent";
@@ -74,6 +73,8 @@ interface TopBarProps {
   onPlayPause: () => void;
   onReset: () => void;
   onSaveProject: () => void;
+  projectName: string;
+  onOpenProjects: () => void;
   saveStatus: string;
   ratio: "h" | "v" | "4:3";
   onRatio:(ratio:"h" | "v" | "4:3")=>void;
@@ -205,7 +206,7 @@ export function TopBar({
   onToggleMute,
   onPlayPause,
   onReset,
-  onSaveProject, saveStatus, ratio, onRatio, onImportJson,
+  onSaveProject, projectName, onOpenProjects, saveStatus, ratio, onRatio, onImportJson,
   onLoadDemo,
   effectName,
   onReplay,
@@ -243,7 +244,10 @@ export function TopBar({
     <div className="topbar">
       <div className="tb-brand">
         OVERLAY<em>/</em>STUDIO
-        <span className="tb-ver" title={VERSION_TITLE}>{VERSION_LABEL}<br/>免费版 · 源码公开</span>
+        <span className="tb-ver" title={VERSION_TITLE}>{VERSION_LABEL}</span>
+        <button type="button" className="tb-project" onClick={onOpenProjects} title="切换本地工程">
+          {projectName}
+        </button>
         <span className="project-state" title={saveStatus}>{saveStatus}</span>
       </div>
 
@@ -257,19 +261,6 @@ export function TopBar({
       >
         效果库
       </button>
-      {PROMO_URL ? (
-        <a
-          className="tb-pro"
-          href={PROMO_URL}
-          target="_blank"
-          rel="noreferrer"
-          aria-label="升级 Pro（在新标签页打开官网购买页）"
-          title="在新标签页打开 Overlay Studio Pro 官网购买页"
-        >
-          升级 Pro ↗
-        </a>
-      ) : null}
-
       {/* 读数模块 */}
       <div className="tb-meter" ref={meterRef}>
         {tab === "edit" ? (

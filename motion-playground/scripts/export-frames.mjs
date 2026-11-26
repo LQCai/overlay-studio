@@ -20,6 +20,7 @@ import { cameraFrameRanges, rangeCacheSuffix, rangeFilter } from "./video-frame-
 import { closeBrowser } from "./export-lifecycle.mjs";
 import { resolveExportOutputs, resolveFastPng, resolveExportMode, resolveCompatibilityMode } from "./export-options.mjs";
 import { prepareSfxMix, recordBakedSfx } from "./export-sfx.mjs";
+import { sourcePath } from "./project-bundle.mjs";
 import { videoAudioInputArgs, videoOutputArgs } from "./export-codecs.mjs";
 import { createPngStream } from "./png-stream.mjs";
 import { selectFrameConcurrency, createDirectFrameRenderer, orderedFrames } from "./parallel-frames.mjs";
@@ -156,11 +157,13 @@ async function extractVideoFrames(need, allowRanges = true, allowSeek = true) {
   cleanupVideoFrameCache(cacheRoot);
   for (const [src, needSec] of need) {
     const rel = "/" + decodeURIComponent(src.split("?")[0]).replace(/^\/+/, "");
-    const publicDir = path.resolve(ROOT, "public");
-    const file = path.resolve(publicDir, "." + rel);
-    if (!/^\/(?:demo|_media|_projects|logos)\//.test(rel) || !file.startsWith(publicDir + path.sep)
-        || (fs.existsSync(file) && !fs.realpathSync(file).startsWith(fs.realpathSync(publicDir) + path.sep)))
+    let file;
+    try {
+      file = sourcePath(ROOT, rel);
+    } catch {
       throw Error("视频素材路径不属于当前工程");
+    }
+    if (!/^\/(?:demo|_workspace|_media|_projects|logos)\//.test(rel)) throw Error("视频素材路径不属于当前工程");
     if (!fs.existsSync(file)) {
       console.log(`vid-frames: 找不到 ${rel},该视频窗将为空`);
       continue;

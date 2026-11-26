@@ -13,7 +13,6 @@ const LIB_GROUPS = [
   { title: OPUS_TITLE, effects: OPUS_IDS.map((id) => EFFECTS.find((e) => e.id === id)!).filter(Boolean) },
   ...EFFECT_GROUPS,
 ];
-import { PROMO_URL } from "../promo";
 import { kindColor } from "../effects/kindColor";
 import type { OverlayDoc } from "../overlay/types";
 import type { SrtLine } from "../overlay/srt";
@@ -438,18 +437,6 @@ export function Sidebar({
                 </div>
               ));
             })()}
-            {/* 列表末尾的入口:人正在翻卡、正在找"有没有更合适的表达"的时候才遇到。
-                搜索状态下不出现 —— 那时他要的是某一张具体的卡,不是版本对比。
-                地址为空时整块不渲染。 */}
-            {PROMO_URL && !fxQuery ? (
-              <a className="fx-promo" href={PROMO_URL} target="_blank" rel="noreferrer"
-                aria-label="升级 Pro（在新标签页打开官网购买页）">
-                <span className="fx-promo-t">升级 Pro ↗</span>
-                <span className="fx-promo-d">
-                  前往官网购买专业版卡库和编排 Skill
-                </span>
-              </a>
-            ) : null}
           </div>
         </>
       )}

@@ -5,6 +5,7 @@ import path from "node:path";
 import os from "node:os";
 import { saveProject, projectSaveDirectory } from "./project-save.mjs";
 import { unpackProject } from "./project-bundle.mjs";
+import { createWorkspace } from "./project-workspace.mjs";
 
 async function fixture(run) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "overlay-save-test-"));
@@ -34,6 +35,12 @@ test("JSON saves to the selected Unicode folder with unique safe filenames", () 
     assert.equal(path.dirname(a), dir);
     assert.deepEqual(JSON.parse(fs.readFileSync(a)), doc);
     assert(!/[<>:"/\\|?*]/.test(path.basename(a)));
+  }));
+test("workspace autosave uses autosave directory under project root", () =>
+  fixture(async (root) => {
+    const ws = createWorkspace(root, doc);
+    const file = await saveProject(root, "autosave", ws.dir, doc);
+    assert.ok(file.replace(/\\/g, "/").endsWith("/autosave/当前工程.overlay.json"));
   }));
 test("disk autosave serializes changes, keeps one previous backup, and separates projects", () =>
   fixture(async (root, dir) => {

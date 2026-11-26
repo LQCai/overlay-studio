@@ -21,6 +21,7 @@ function sourceFile(name, custom) {
   if (name !== "custom-file") return name && /^[a-z0-9-]+$/.test(name) ? "/sfx/" + name + ".mp3" : null;
   if (typeof custom !== "string") return null;
   return /^\/(?:_media|demo)\/[^/?#]+(?:\?v=\d+)?$/.test(custom) ||
+    /^\/_workspace\/[\w-]+\/(?:media|assets)\/[\w.-]+$/.test(custom) ||
     /^\/_projects\/[\w-]+\/assets\/[\w.-]+$/.test(custom)
     ? custom
     : null;

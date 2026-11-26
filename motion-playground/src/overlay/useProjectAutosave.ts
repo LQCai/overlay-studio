@@ -1,7 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 export const AUTOSAVE_KEY = "overlayStudioAutosave";
 export const BACKUP_KEY = "overlayStudioAutosaveBackup";
-export function useProjectAutosave(value: unknown, ready: boolean) {
+
+export function autosaveStorageKey(projectId?: string) {
+  return projectId ? `${AUTOSAVE_KEY}:${projectId}` : AUTOSAVE_KEY;
+}
+
+export function autosaveBackupKey(projectId?: string) {
+  return projectId ? `${BACKUP_KEY}:${projectId}` : BACKUP_KEY;
+}
+
+export function useProjectAutosave(value: unknown, ready: boolean, projectId?: string) {
+  const storageKey = autosaveStorageKey(projectId);
+  const backupKey = autosaveBackupKey(projectId);
   const current = useRef(value);
   current.current = value;
   const [status, setStatus] = useState("正在恢复工程…");
@@ -17,21 +28,21 @@ export function useProjectAutosave(value: unknown, ready: boolean) {
         return;
       }
       if (current.current === null) {
-        localStorage.removeItem(AUTOSAVE_KEY);
+        localStorage.removeItem(storageKey);
         last.current = raw;
         setStatus("尚未创建工程");
         return;
       }
-      const previous = localStorage.getItem(AUTOSAVE_KEY);
+      const previous = localStorage.getItem(storageKey);
       if (previous && previous !== raw) {
         try {
           const prior = JSON.parse(previous);
-          if (Array.isArray((prior?.overlay ?? prior)?.cards)) localStorage.setItem(BACKUP_KEY, previous);
+          if (Array.isArray((prior?.overlay ?? prior)?.cards)) localStorage.setItem(backupKey, previous);
         } catch {
           /* Current save still gets its own attempt. */
         }
       }
-      localStorage.setItem(AUTOSAVE_KEY, raw);
+      localStorage.setItem(storageKey, raw);
       last.current = raw;
       failed.current = false;
       savedStatus.current = "上次自动保存：" + new Date().toLocaleString("zh-CN", { hour12: false });
@@ -40,13 +51,13 @@ export function useProjectAutosave(value: unknown, ready: boolean) {
       failed.current = true;
       setStatus("自动保存失败，请立即另存工程");
     }
-  }, [ready]);
+  }, [ready, storageKey, backupKey]);
   useEffect(() => {
     if (!ready) return;
     setStatus("正在保存…");
     const timer = setTimeout(flush, 500);
     return () => clearTimeout(timer);
-  }, [value, ready, flush]);
+  }, [value, ready, flush, projectId]);
   useEffect(() => {
     const hide = () => flush();
     const leave = (e: BeforeUnloadEvent) => {

@@ -16,9 +16,11 @@
  * 直接写文件的,根本不经过这个接口。那样写的话,第一次 POST 来自用户点「同步」,
  * 而那时他往往已经调过参数了,INI 记下的就是「用户改过的版本」,复盘基准从一开始就是错的。
  */
+import type { IncomingMessage } from "node:http";
 import type { Plugin } from "vite";
 import fs from "node:fs";
 import path from "node:path";
+import { ensureWorkspaceDirs, resolveProjectHandoff } from "../scripts/project-workspace.mjs";
 
 const CURRENT = "当前编排.json";
 const SUBTITLE = "当前字幕.srt";
@@ -62,14 +64,31 @@ function ensureInitial(cur: string, ini: string): boolean {
   }
 }
 
+function projectIdFromQuery(req: IncomingMessage) {
+  const url = new URL(req.url || "/", "http://localhost");
+  const id = url.searchParams.get("projectId");
+  return id && id.trim() ? id.trim() : undefined;
+}
+
 export function overlayFile(): Plugin {
   return {
     name: "overlay-file",
     configureServer(server) {
-      const dir = path.join(server.config.root, "exports");
-      const cur = path.join(dir, CURRENT);
-      const ini = path.join(dir, INITIAL);
-      const srtFile = path.join(dir, SUBTITLE);
+      const root = server.config.root;
+
+      const handoff = (projectId?: string, workspaceForEnsure?: string) => {
+        const dir = resolveProjectHandoff(root, projectId);
+        if (workspaceForEnsure) ensureWorkspaceDirs(workspaceForEnsure);
+        else fs.mkdirSync(dir, { recursive: true });
+        fs.mkdirSync(path.join(dir, ARCHIVE), { recursive: true });
+        fs.mkdirSync(path.join(dir, "review-logs"), { recursive: true });
+        return {
+          dir,
+          cur: path.join(dir, CURRENT),
+          ini: path.join(dir, INITIAL),
+          srtFile: path.join(dir, SUBTITLE),
+        };
+      };
 
       const json = (res: import("node:http").ServerResponse, code: number, body: unknown) => {
         res.statusCode = code;
@@ -78,7 +97,14 @@ export function overlayFile(): Plugin {
       };
 
       /** 两份文件各自在不在、多新。前端靠 current.mtime 判断 AI 有没有动过它。 */
-      server.middlewares.use("/api/overlay-status", (_req, res) => {
+      server.middlewares.use("/api/overlay-status", (req, res) => {
+        let paths;
+        try {
+          paths = handoff(projectIdFromQuery(req));
+        } catch (e) {
+          return json(res, 400, { ok: false, error: String(e) });
+        }
+        const { dir, cur, ini } = paths;
         const c = readJson(cur);
         const i = readJson(ini);
         json(res, 200, {
@@ -101,6 +127,9 @@ export function overlayFile(): Plugin {
         req.on("end", () => {
           try {
             const { name, expectedMtime, projectId } = JSON.parse(body || "{}");
+            const { dir, cur, ini, srtFile } = handoff(
+              typeof projectId === "string" ? projectId : undefined,
+            );
             const current = readJson(cur);
             const initial = readJson(ini);
             if (current?.error || initial?.error)
@@ -167,8 +196,16 @@ export function overlayFile(): Plugin {
       });
 
       server.middlewares.use("/api/overlay", (req, res) => {
+        const queryId = projectIdFromQuery(req);
         // 读:AI 改过之后前端取回来
         if (req.method === "GET") {
+          let paths;
+          try {
+            paths = handoff(queryId);
+          } catch (e) {
+            return json(res, 400, { ok: false, error: String(e) });
+          }
+          const { cur, ini } = paths;
           ensureInitial(cur, ini);
           const c = readJson(cur);
           if (!c) return json(res, 404, { ok: false, error: "还没有当前编排", empty: true });
@@ -188,9 +225,16 @@ export function overlayFile(): Plugin {
             const payload = JSON.parse(body || "null");
             const doc = payload && typeof payload === "object" ? payload.doc : null;
             const srt = payload && typeof payload === "object" ? payload.srt : null;
+            const bodyProjectId =
+              (payload && typeof payload === "object" && typeof payload.projectId === "string"
+                ? payload.projectId
+                : undefined) ||
+              (doc as { projectId?: string } | null)?.projectId ||
+              queryId;
             if (!doc && typeof srt !== "string")
               return json(res, 400, { ok: false, error: "既没有编排也没有字幕,没什么可同步的" });
 
+            const { dir, cur, ini, srtFile } = handoff(bodyProjectId);
             const current = readJson(cur);
             const initial = readJson(ini);
             if (current?.error || initial?.error)

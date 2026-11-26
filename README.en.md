@@ -1,7 +1,5 @@
 # Overlay Studio
 
-**Free edition · Source available**
-
 [简体中文](README.md) · [Project homepage](https://jeszhou.github.io/overlay-studio/en.html) · [Releases and downloads](https://github.com/jeszhou/overlay-studio/releases)
 
 ![Transparent motion-graphic layers over an editing timeline](docs/hero.webp)
@@ -15,7 +13,7 @@ Turn timestamped subtitles into editable motion graphics. Adjust any of the 20 b
 Open the full repository folder in an AI tool that can read files and run terminal commands. If you have yet to download the project, open the folder where you want to put it, then share this prompt.
 
 ```text
-Install and launch the free edition of Overlay Studio on this computer. Prefer the source already in the current folder.
+Install and launch Overlay Studio on this computer. Prefer the source already in the current folder.
 If the source is missing, get it from https://github.com/jeszhou/overlay-studio and place it in a new folder.
 Check Node.js (22.12 or later), npm, FFmpeg, and ffprobe. Use official installation methods for missing tools.
 In motion-playground, run npm ci using package-lock.json, then run npm run dev.
@@ -40,7 +38,7 @@ The repository includes project-level Skill entry points for Codex, Claude Code,
 ## Releases and maintenance
 
 - [Changelog (Chinese)](CHANGELOG.md) · [Candidate release notes](https://jeszhou.github.io/overlay-studio/releases.en.html)
-- [Compare editions (Chinese)](https://jeszhou.github.io/overlay-studio/versions.html) · [Get Pro](https://www.overlaystudio.cn/purchase/#checkout)
+- [Compare editions (Chinese)](https://jeszhou.github.io/overlay-studio/versions.html)
 - To package a candidate, run `python3 scripts/package-release.py --ref HEAD --output ../overlay-free-release` from the repository root. Use the source ZIP for local installation and export. The dist ZIP serves as a static frontend preview. After editing build inputs, stage the intended source changes and run `npm run build:manifest` from `motion-playground`. Review and commit the manifest with the source changes.
 
 ## License and credits

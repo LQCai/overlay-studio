@@ -5,7 +5,9 @@ import {projectSavePlugin} from './scripts/project-save.mjs'
 import { lineReader, progressConsumer, progressWatchdog } from './scripts/export-progress.mjs'
 import { stopProcessTree } from './scripts/process-tree.mjs'
 import {resolveExportFolder} from './scripts/export-folder.mjs'
+import { ensureWorkspaceDirs, resolveWorkspaceForProject } from './scripts/project-workspace.mjs'
 import {chooseExportFolder,projectFolderPlugin} from './project-folder.js'
+import {projectWorkspaceApiPlugin} from './project-workspace-api.js'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { spawn } from 'node:child_process'
@@ -207,12 +209,20 @@ function overlayExport(): Plugin {
           return
         }
         const safe = randomUUID() + '-' + decoded.replace(/[^\w.\-\u4e00-\u9fff]/g, '_').slice(-80)
-        const dir = path.join(server.config.root, 'public', '_media')
+        const projectId = String(req.headers['x-project-id'] ?? '').trim()
+        let dir: string
+        let url: string
+        if (projectId) {
+          const workspace = resolveWorkspaceForProject(server.config.root, projectId)
+          ensureWorkspaceDirs(workspace)
+          dir = path.join(workspace, 'media')
+          url = `/_workspace/${projectId}/media/${encodeURIComponent(safe)}`
+        } else {
+          dir = path.join(server.config.root, 'public', '_media')
+          url = `/_media/${encodeURIComponent(safe)}`
+        }
         fs.mkdirSync(dir, { recursive: true })
-        // 以前这儿有一条「同名 + 大小一样就当同一个文件,直接复用旧的」的近路。
-        // 它把「换了一版、恰好差不多大」的素材挡在门外:界面报成功,用的还是旧文件。
-        // 省下的那点时间不值这个误判,老老实实每次都写。
-        saveUpload(req, res, path.join(dir, safe), `/_media/${encodeURIComponent(safe)}`)
+        saveUpload(req, res, path.join(dir, safe), url)
       })
 
       server.middlewares.use('/api/export-status', (_req, res) => {
@@ -560,7 +570,7 @@ function reviewLog(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [localApiGuard(),projectFolderPlugin(), overlayFile(), projectBundlePlugin(), projectSavePlugin(), react(), sfxFallback(), overlayExport(), demoUpload(), reviewLog()],
+  plugins: [localApiGuard(),projectFolderPlugin(), projectWorkspaceApiPlugin(), overlayFile(), projectBundlePlugin(), projectSavePlugin(), react(), sfxFallback(), overlayExport(), demoUpload(), reviewLog()],
   server: {
     port: 5177, // Overlay Studio 固定端口,避免和其他项目的 5173/5174 混淆
     // 端口被占时**报错退出**,不许自己顺延到 5178。

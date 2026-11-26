@@ -4,7 +4,16 @@ import {swapCardParams} from "./overlay/cardKind";
 import {ProjectFonts} from './components/ProjectFonts';
 import {newProject, projectDocument} from './overlay/project';
 import {saveProjectFile} from './overlay/projectFiles';
-import {AUTOSAVE_KEY, BACKUP_KEY, useProjectAutosave} from './overlay/useProjectAutosave';
+import {AUTOSAVE_KEY, autosaveBackupKey, autosaveStorageKey, useProjectAutosave} from './overlay/useProjectAutosave';
+import {
+  ACTIVE_PROJECT_KEY,
+  activateProject,
+  ensureProject,
+  listProjects,
+  loadAutosaveDoc,
+  resolveStartupProject,
+  type WorkspaceMeta,
+} from './overlay/workspace';
 import {useDiskAutosave} from './overlay/useDiskAutosave';
 import {useEditHistory} from './overlay/useEditHistory';
 import {useAutosaveOwner} from './overlay/useAutosaveOwner';
@@ -51,6 +60,7 @@ function addSecFor(kind: string) {
 const VideoExport = lazy(() => import("./components/VideoExport").then((m) => ({ default: m.VideoExport })));
 const ProjectDialog = lazy(() => import('./components/ProjectDialog').then(m => ({default: m.ProjectDialog})));
 const ImportProjectDialog = lazy(() => import('./components/ProjectDialog').then(m => ({default: m.ImportProjectDialog})));
+const ProjectSwitcher = lazy(() => import('./components/ProjectSwitcher').then(m => ({ default: m.ProjectSwitcher })));
 
 export default function App() {
   // 明牌双模式:编辑台(视频+时间轴,像剪映)/ 效果库(挑卡调样式)
@@ -106,15 +116,10 @@ export default function App() {
   const [ready,setReady] = useState(false);
   const [restoreWarning,setRestoreWarning] = useState('');
   const [saveOpen,setSaveOpen] = useState(false);
-  const [projectDir,setProjectDir] = useState(() => {
-    try { return localStorage.getItem('overlayStudioProjectDirectory') || ''; } catch {return '';}
-  });
-  useEffect(() => {
-    try {
-      setProjectDir(localStorage.getItem('overlayStudioProjectDirectory:' + overlay?.projectId)
-        || localStorage.getItem('overlayStudioProjectDirectory') || '');
-    } catch { /* Use the current session's folder. */ }
-  }, [overlay?.projectId]);
+  const [workspacePath, setWorkspacePath] = useState('');
+  const [projectList, setProjectList] = useState<WorkspaceMeta[]>([]);
+  const [switcherOpen, setSwitcherOpen] = useState(false);
+  const bootstrapDone = useRef(false);
   const autosaveOwner = useAutosaveOwner();
   const projectEpoch = useRef(0);
   const [pendingImport,setPendingImport] = useState<ReturnType<typeof parseOverlay> | null>(null);
@@ -263,16 +268,146 @@ export default function App() {
     originRef.current = doc.reviewOrigin ?? saved.origin ?? null;
     setSrt(doc.srt ?? null);
     const preview = doc.previewVideo ?? saved.videoUrl;
-    setVideoUrl(typeof preview === 'string' && /^\/(?:_media|_projects|demo)\//.test(preview) ? preview : null);
+    setVideoUrl(typeof preview === 'string' && /^\/(?:_workspace|_media|_projects|demo)\//.test(preview) ? preview : null);
     setVideoScale(doc.videoScale ?? 1); setFxScale(doc.fxScale ?? 1); setAnimSpeed(doc.animSpeed ?? 1);
     setSelCardId(doc.cards[0]?.id ?? null);
   };
-  useEffect(() => {
+  const applyWorkspace = async (
+    projectId: string,
+    workspace: string,
+    preferDisk = true,
+    opts?: { skipRestore?: boolean },
+  ) => {
+    setWorkspacePath(workspace);
     try {
-      const raw = localStorage.getItem(AUTOSAVE_KEY);
-      if (raw) restoreStored(raw);
-    } catch { setRestoreWarning('当前自动存档无法读取，原存档已保留。'); }
-    setReady(true);
+      localStorage.setItem(ACTIVE_PROJECT_KEY, projectId);
+    } catch { /* privacy */ }
+    await activateProject(projectId);
+    setRestoreWarning('');
+    if (opts?.skipRestore) return;
+    let loaded = false;
+    if (preferDisk) {
+      try {
+        const doc = await loadAutosaveDoc(projectId);
+        if (doc) {
+          restoreStored(JSON.stringify(doc));
+          loaded = true;
+        }
+      } catch { /* fall back to browser */ }
+    }
+    if (!loaded) {
+      try {
+        const raw = localStorage.getItem(autosaveStorageKey(projectId));
+        if (raw) restoreStored(raw);
+      } catch {
+        setRestoreWarning('当前自动存档无法读取，原存档已保留。');
+      }
+    }
+  };
+
+  const refreshProjectList = async () => {
+    const { projects } = await listProjects();
+    setProjectList(projects);
+    return projects;
+  };
+
+  const openBlankProject = async (name: string) => {
+    const doc = newProject();
+    doc.projectName = name;
+    const created = await ensureProject(doc.projectId, name);
+    projectEpoch.current++;
+    pushHistory(true);
+    await applyWorkspace(created.meta.projectId, created.dir, false, { skipRestore: true });
+    setOverlay(doc);
+    setSrt(null);
+    setVideoUrl(null);
+    setVideoDur(0);
+    setSelCardId(null);
+    setTab('edit');
+    setLintIssues([]);
+    await saveProjectFile("autosave", created.dir, projectDocument(doc, null, null, null));
+    await refreshProjectList();
+  };
+
+  const switchProject = async (projectId: string, path?: string) => {
+    if (overlay?.projectId === projectId && path && path === workspacePath) return;
+    if (overlay?.projectId === projectId && !path) return;
+    const dirty =
+      documentToSave &&
+      overlay &&
+      JSON.stringify(snapshot) !== localStorage.getItem(autosaveStorageKey(overlay.projectId));
+    if (dirty && !confirm('切换工程前建议确认当前改动已自动保存。继续切换？')) return;
+    let resolvedPath = path;
+    const hit = projectList.find((p) => p.projectId === projectId);
+    if (!resolvedPath) resolvedPath = hit?.path;
+    if (!resolvedPath) {
+      const { projects } = await listProjects();
+      resolvedPath = projects.find((p) => p.projectId === projectId)?.path;
+    }
+    if (!resolvedPath) throw new Error('找不到工程目录');
+    projectEpoch.current++;
+    pushHistory(true);
+    setOverlay(null);
+    setSrt(null);
+    setVideoUrl(null);
+    setVideoDur(0);
+    setSelCardId(null);
+    setPendingImport(null);
+  camClearedRef.current = false;
+    await applyWorkspace(projectId, resolvedPath, true);
+    setRestoreWarning('');
+    await refreshProjectList();
+  };
+
+  useEffect(() => {
+    if (bootstrapDone.current) return;
+    bootstrapDone.current = true;
+    void (async () => {
+      try {
+        const { projects, active } = await listProjects();
+        setProjectList(projects);
+        let storedId = '';
+        try {
+          storedId = localStorage.getItem(ACTIVE_PROJECT_KEY) || '';
+        } catch { /* ignore */ }
+        const legacyRaw = localStorage.getItem(AUTOSAVE_KEY);
+        const resolved = resolveStartupProject(projects, active, storedId);
+        if (!projects.length && legacyRaw) {
+          const legacy = JSON.parse(legacyRaw);
+          const blob = legacy?.overlay ?? legacy;
+          const created = await ensureProject(blob?.projectId, blob?.projectName || '未命名工程');
+          await applyWorkspace(created.meta.projectId, created.dir, false);
+          restoreStored(legacyRaw);
+        } else if (resolved) {
+          await applyWorkspace(resolved.projectId, resolved.path, true);
+        } else if (legacyRaw) {
+          const legacy = JSON.parse(legacyRaw);
+          const blob = legacy?.overlay ?? legacy;
+          const existing = blob?.projectId
+            ? projects.find((p) => p.projectId === blob.projectId)
+            : undefined;
+          if (existing?.path) {
+            await applyWorkspace(existing.projectId, existing.path, true);
+          } else {
+            const created = await ensureProject(blob?.projectId, blob?.projectName || '未命名工程');
+            await applyWorkspace(created.meta.projectId, created.dir, false);
+            restoreStored(legacyRaw);
+          }
+        } else {
+          await openBlankProject('未命名工程');
+        }
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        setRestoreWarning('工程工作区初始化失败：' + msg);
+        try {
+          const raw = localStorage.getItem(AUTOSAVE_KEY);
+          if (raw) restoreStored(raw);
+        } catch { /* ignore */ }
+      } finally {
+        setReady(true);
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // 落盘过的预览视频自动当全局「口播视频」:运镜卡导出时要烤的,和预览里那条
@@ -285,7 +420,7 @@ export default function App() {
   // 换视频 / 导入新编排 / 载入示例时把记号清掉:那是一次新的开始,该挂还得挂。
   const camClearedRef = useRef(false);
   useEffect(() => {
-    if (!overlay || overlay.cam || !videoUrl || !/^\/(?:_media|_projects)\//.test(videoUrl)) return;
+    if (!overlay || overlay.cam || !videoUrl || !/^\/(?:_workspace|_media|_projects)\//.test(videoUrl)) return;
     if (camClearedRef.current) return;
     setOverlay((o) => (o && !o.cam ? { ...o, cam: videoUrl } : o));
   }, [overlay, videoUrl]);
@@ -295,11 +430,14 @@ export default function App() {
   } : null, [overlay,srt,videoUrl,videoScale,fxScale,animSpeed]);
   const snapshot = useMemo(() => documentToSave ? {overlay:documentToSave} : null,[documentToSave]);
   const canAutosave = ready && autosaveOwner && !restoreWarning;
-  const {status:browserSaveStatus} = useProjectAutosave(snapshot, canAutosave);
-  const diskStatus = useDiskAutosave(documentToSave, projectDir, canAutosave);
+  const savesDir = workspacePath
+    ? `${workspacePath.replace(/[\\/]+$/, "")}\\saves`
+    : "";
+  const {status:browserSaveStatus} = useProjectAutosave(snapshot, canAutosave, overlay?.projectId);
+  const diskStatus = useDiskAutosave(documentToSave, workspacePath, canAutosave);
   const handoff = useOverlayFile(documentToSave,srt,raw=>{
     const result=parseOverlay(raw);
-    if (!result.doc || result.dropped?.length) {alert(result.error || '交接文件含免费版无法识别的卡片，请保留原文件。');return false;}
+    if (!result.doc || result.dropped?.length) {alert(result.error || '交接文件含无法识别的卡片，请保留原文件。');return false;}
     if (result.doc.projectId && overlay && result.doc.projectId!==overlay.projectId &&
         !confirm('交接文件属于另一个工程，打开它？')) return false;
     const same = !result.doc.projectId || result.doc.projectId === overlay?.projectId;
@@ -309,7 +447,7 @@ export default function App() {
     }
     applyImported(result,same);
     return true;
-  });
+  }, overlay?.projectId);
   const saveStatus = autosaveOwner ? (diskStatus || browserSaveStatus) : '此标签页仅手动保存';
   const {pushHistory,undo,redo} = useEditHistory({overlay,srt,videoUrl,origin:originRef.current,videoScale,fxScale,animSpeed}, snap => {
     projectEpoch.current++;
@@ -497,7 +635,8 @@ export default function App() {
     try {
       let raw: unknown;
       if (/\.overlaypack$/i.test(file.name)) {
-        const response = await fetch('/api/project/unpack', {method:'POST',body:file});
+        const pid = overlay?.projectId ? `?projectId=${encodeURIComponent(overlay.projectId)}` : '';
+        const response = await fetch(`/api/project/unpack${pid}`, {method:'POST',body:file});
         const data = await response.json();
         if (!response.ok || !data.ok) throw Error(data.error || '无法读取工程包');
         raw = data.doc;
@@ -922,9 +1061,11 @@ export default function App() {
     // 先落盘换一个真实路径:刷新后能自动恢复,无头 Chrome 导出时也读得到。
     // 线上试玩版没有这个后端,退回 blob 地址 —— 那种情况下刷新仍需重新导入。
     try {
+      const headers: Record<string, string> = { "x-filename": encodeURIComponent(file.name) };
+      if (currentProjectId.current) headers["x-project-id"] = currentProjectId.current;
       const r = await fetch("/api/media", {
         method: "POST",
-        headers: { "x-filename": encodeURIComponent(file.name) },
+        headers,
         body: file,
       });
       // 非 2xx 也要把响应体读出来:后台写盘失败时会认真回一句原因(500 + JSON),
@@ -1007,26 +1148,32 @@ export default function App() {
     >
       <ProjectFonts assets={overlay?.fontAssets}/>
       <Suspense fallback={null}>
-      {saveOpen && documentToSave && <ProjectDialog directory={projectDir} name={overlay?.projectName || '未命名工程'}
+      {saveOpen && documentToSave && <ProjectDialog directory={savesDir || workspacePath} name={overlay?.projectName || '未命名工程'}
         onClose={()=>setSaveOpen(false)} onSave={async(kind,name,dir)=>{
           const id = documentToSave.projectId;
           await saveProjectFile(kind,dir,{...documentToSave,projectName:name});
           if (currentProjectId.current !== id) return;
-          setProjectDir(dir);
-          if (autosaveOwner) {
-            try {
-              localStorage.setItem('overlayStudioProjectDirectory:' + id, dir);
-              localStorage.setItem('overlayStudioProjectDirectory', dir);
-            } catch { /* The explicit file is already on disk. */ }
-          }
           setOverlay(o=>o ? {...o,projectName:name} : o);
         }}/>}
+      {switcherOpen && (
+        <Suspense fallback={null}>
+          <ProjectSwitcher
+            currentId={overlay?.projectId}
+            currentPath={workspacePath}
+            currentName={overlay?.projectName || '未命名工程'}
+            projects={projectList}
+            onClose={() => setSwitcherOpen(false)}
+            onSwitch={(id, p) => switchProject(id, p)}
+            onCreate={(name) => openBlankProject(name)}
+          />
+        </Suspense>
+      )}
       {pendingImport && <ImportProjectDialog onChoose={keep=>applyImported(pendingImport,keep)} onCancel={()=>setPendingImport(null)}/>}
       </Suspense>
       {restoreWarning && <div className="project-warning" role="alert">{restoreWarning}
-        <button onClick={()=>{try {const raw=localStorage.getItem(BACKUP_KEY); if(!raw) throw Error('没有上一份备份');
+        <button onClick={()=>{try {const raw=localStorage.getItem(autosaveBackupKey(overlay?.projectId)); if(!raw) throw Error('没有上一份备份');
           restoreStored(raw); setRestoreWarning('');} catch(e){alert(String(e));}}}>恢复上一份备份</button>
-        <button onClick={()=>{const raw=localStorage.getItem(AUTOSAVE_KEY); if(raw){const url=URL.createObjectURL(new Blob([raw]));
+        <button onClick={()=>{const raw=localStorage.getItem(autosaveStorageKey(overlay?.projectId)); if(raw){const url=URL.createObjectURL(new Blob([raw]));
           const a=document.createElement('a');a.href=url;a.download='工程恢复副本.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}}}>下载原存档</button>
         <button onClick={()=>setRestoreWarning('')}>继续编辑</button></div>}
       {!online && (
@@ -1038,6 +1185,8 @@ export default function App() {
       <TopBar
         tab={tab}
         onTab={setTab}
+        projectName={overlay?.projectName || '未命名工程'}
+        onOpenProjects={() => { void refreshProjectList().finally(() => setSwitcherOpen(true)); }}
         onSaveProject={()=>setSaveOpen(true)}
         saveStatus={saveStatus}
         ratio={overlay?.ratio ?? "h"}
@@ -1222,7 +1371,7 @@ export default function App() {
           close={() => setExportDialog(false)}
           library={tab === "library"}
           document={overlay}
-          projectDir={projectDir}
+          projectDir={workspacePath}
           title={effect.name}
           effectId={selectedId}
           params={paramsById[selectedId]}

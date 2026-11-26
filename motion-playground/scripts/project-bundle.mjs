@@ -1,11 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import { findWorkspaceByProjectId, resolveWorkspaceForProject } from "./project-workspace.mjs";
 import { Readable, Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createTarPacker, createTarDecoder, createGzipEncoder, createGzipDecoder } from "modern-tar";
 const MAX_BYTES = 20 * 1024 ** 3;
-const publicPattern = /\/(?:_media|_projects|demo|logos|sfx-default|sfx)\/[^\s|;<>"']+/g;
+const publicPattern = /\/(?:_workspace|_media|_projects|demo|logos|sfx-default|sfx)\/[^\s|;<>"']+/g;
 export function assetReferences(doc) {
   const refs = new Set();
   const visit = (value) => {
@@ -17,9 +18,18 @@ export function assetReferences(doc) {
   visit(doc);
   return [...refs];
 }
-function sourcePath(root, url) {
-  const base = path.resolve(root, "public");
+export function sourcePath(root, url) {
   const clean = decodeURIComponent(url.split(/[?#]/)[0]);
+  const workspaceMatch = /^\/_workspace\/([^/]+)\/(media|assets)\/(.+)$/.exec(clean);
+  if (workspaceMatch) {
+    const [, projectId, kind, rel] = workspaceMatch;
+    const workspace = resolveWorkspaceForProject(root, projectId);
+    const file = path.resolve(path.join(workspace, kind), rel);
+    const kindRoot = path.join(workspace, kind) + path.sep;
+    if (!file.startsWith(kindRoot) || file.includes("..")) throw new Error("素材路径越界");
+    return file;
+  }
+  const base = path.resolve(root, "public");
   const first = clean.split("/")[1];
   if (!["_media", "_projects", "demo", "logos", "sfx", "sfx-default"].includes(first))
     throw new Error("素材目录无效");
@@ -101,10 +111,19 @@ export async function packProject(root, doc, destination) {
     throw e;
   }
 }
-export async function unpackProject(root, input) {
-  const id = randomUUID(),
-    dir = path.join(root, "public", "_projects", id);
-  fs.mkdirSync(dir, { recursive: true });
+export async function unpackProject(root, input, opts = {}) {
+  const targetProjectId =
+    typeof opts.projectId === "string" && opts.projectId ? opts.projectId : randomUUID();
+  let extractRoot;
+  let urlPrefix;
+  if (opts.workspacePath) {
+    extractRoot = opts.workspacePath;
+    urlPrefix = "/_workspace/" + targetProjectId + "/assets/";
+  } else {
+    extractRoot = path.join(root, "public", "_projects", targetProjectId);
+    urlPrefix = "/_projects/" + targetProjectId + "/";
+  }
+  fs.mkdirSync(extractRoot, { recursive: true });
   let manifest,
     total = 0,
     count = 0;
@@ -129,8 +148,10 @@ export async function unpackProject(root, input) {
         if (size > 32 * 1024 * 1024) throw new Error("工程数据超过 32 MB");
         manifest = JSON.parse(await new Response(entry.body).text());
       } else {
-        fs.mkdirSync(path.join(dir, "assets"), { recursive: true });
-        await entry.body.pipeTo(Writable.toWeb(fs.createWriteStream(path.join(dir, name), { flags: "wx" })));
+        fs.mkdirSync(path.dirname(path.join(extractRoot, name)), { recursive: true });
+        await entry.body.pipeTo(
+          Writable.toWeb(fs.createWriteStream(path.join(extractRoot, name), { flags: "wx" })),
+        );
       }
     }
     if (
@@ -143,7 +164,7 @@ export async function unpackProject(root, input) {
     const mapping = new Map();
     const urlFor = (entry) => {
       if (!extracted.has(entry) || !entry.startsWith("assets/")) throw new Error("工程包缺少素材：" + entry);
-      return "/_projects/" + id + "/" + entry;
+      return urlPrefix + (opts.workspacePath ? path.basename(entry) : entry);
     };
     for (const a of manifest.assets) mapping.set(a.url, urlFor(a.entry));
     const orderedMapping = [...mapping].sort((a, b) => b[0].length - a[0].length);
@@ -159,14 +180,14 @@ export async function unpackProject(root, input) {
     };
     const doc = rewrite(manifest.doc);
     // 打开便携包创建独立工程，避免本机原工程与副本共用自动备份。
-    doc.projectId = id;
+    doc.projectId = targetProjectId;
     doc.fontAssets = [
       ...(doc.fontAssets ?? []),
       ...(manifest.fonts ?? []).map((f) => ({ family: f.family, weight: f.weight, url: urlFor(f.entry) })),
     ];
     return doc;
   } catch (e) {
-    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(extractRoot, { recursive: true, force: true });
     throw e;
   }
 }
@@ -185,7 +206,7 @@ export function projectBundlePlugin() {
       // Uploaded and unpacked files must be available immediately, without waiting for Vite's watcher.
       server.middlewares.use((req, res, next) => {
         const url = req.url ?? "";
-        if (!/^\/(?:_media|_projects|demo)\//.test(url)) return next();
+        if (!/^\/(?:_workspace|_media|_projects|demo)\//.test(url)) return next();
         if (req.method !== "GET" && req.method !== "HEAD") return next();
         try {
           const file = sourcePath(server.config.root, url),
@@ -256,8 +277,14 @@ export function projectBundlePlugin() {
             if (req.method !== "POST") throw new Error("只支持 POST");
             if (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host)
               throw new Error("只允许从本地编辑台使用");
-            if (req.url === "/unpack") {
-              const doc = await unpackProject(server.config.root, req);
+            if ((req.url || "").split("?")[0] === "/unpack") {
+              const query = new URL(req.url || "/unpack", "http://localhost");
+              const projectId = query.searchParams.get("projectId") || undefined;
+              const hit = projectId ? findWorkspaceByProjectId(server.config.root, projectId) : null;
+              const doc = await unpackProject(server.config.root, req, {
+                projectId,
+                workspacePath: hit?.dir,
+              });
               res.end(JSON.stringify({ ok: true, doc }));
               return;
             }

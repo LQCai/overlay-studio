@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { randomUUID, createHash } from "node:crypto";
 import { packProject } from "./project-bundle.mjs";
+import { findWorkspaceByProjectId, readStudioJson, touchWorkspace } from "./project-workspace.mjs";
 
 export function projectSaveDirectory(dir) {
   if (typeof dir !== "string" || !path.isAbsolute(dir)) throw new Error("请先选择工程保存文件夹");
@@ -38,9 +39,30 @@ export async function saveProject(root, kind, dir, doc) {
   if (!["json", "pack", "autosave"].includes(kind)) throw new Error("保存类型无效");
   if (kind === "autosave") {
     if (typeof doc.projectId !== "string" || !doc.projectId) throw new Error("自动保存缺少工程编号");
-    const id = createHash("sha256").update(doc.projectId).digest("hex").slice(0, 24);
-    const autoDir = path.join(folder, "工程自动保存", id);
+    let autoDir;
+    const hit = findWorkspaceByProjectId(root, doc.projectId);
+    const studioHere = fs.existsSync(path.join(folder, "studio.json"));
+    const workspace = studioHere
+      ? folder
+      : hit?.dir && (folder === hit.dir || folder.startsWith(hit.dir + path.sep))
+        ? hit.dir
+        : hit?.dir;
+    if (workspace) {
+      autoDir = path.join(workspace, "autosave");
+    } else if (folder.includes(`${path.sep}工程自动保存${path.sep}`)) {
+      const id = createHash("sha256").update(doc.projectId).digest("hex").slice(0, 24);
+      autoDir = path.join(folder.split(`${path.sep}工程自动保存`)[0], "工程自动保存", id);
+    } else {
+      const id = createHash("sha256").update(doc.projectId).digest("hex").slice(0, 24);
+      autoDir = path.join(folder, "工程自动保存", id);
+    }
     fs.mkdirSync(autoDir, { recursive: true });
+  if (workspace) {
+    const studio = readStudioJson(workspace);
+    if (studio?.projectId && studio.projectId !== doc.projectId) {
+      throw new Error("工程编号与文件夹不一致，请从工程列表重新打开该工程");
+    }
+  }
     const file = path.join(autoDir, "当前工程.overlay.json");
     return queued(file, async () => {
       const content = JSON.stringify(doc, null, 2);
@@ -58,6 +80,12 @@ export async function saveProject(root, kind, dir, doc) {
           await fs.promises.rename(backupTmp, path.join(autoDir, "上一份备份.overlay.json"));
         }
         await fs.promises.rename(tmp, file);
+        if (workspace) {
+          touchWorkspace(workspace, {
+            projectId: doc.projectId,
+            projectName: doc.projectName,
+          });
+        }
         return file;
       } finally {
         await Promise.all([tmp, backupTmp].map((f) => fs.promises.rm(f, { force: true })));

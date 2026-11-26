@@ -1,7 +1,5 @@
 # Overlay Studio
 
-**免费版 · 源码公开**
-
 [English](README.en.md) · [项目首页](https://jeszhou.github.io/overlay-studio/) · [版本与下载](https://github.com/jeszhou/overlay-studio/releases)
 
 ![透明动效卡叠放在剪辑时间轴上](docs/hero.webp)
@@ -15,7 +13,7 @@
 在能读取文件和运行终端的 AI 工具里打开整个仓库根目录。还没下载时，打开准备存放项目的目录，再把下面这段发给 AI。
 
 ```text
-请在这台电脑上安装并启动 Overlay Studio 免费版。优先使用当前目录已有的源码。
+请在这台电脑上安装并启动 Overlay Studio。优先使用当前目录已有的源码。
 如果还没下载，请从 https://github.com/jeszhou/overlay-studio 获取源码并放进新目录。
 检查 Node.js（至少 22.12）、npm、FFmpeg 和 ffprobe；缺什么就用本机适用的官方安装方式。
 进入 motion-playground，按 package-lock.json 执行 npm ci，然后运行 npm run dev。
@@ -42,7 +40,7 @@
 ## 版本与维护
 
 - [更新日志](CHANGELOG.md) · [更新指南](更新指南.md) · [候选发布说明](https://jeszhou.github.io/overlay-studio/releases.html)
-- [版本比较](https://jeszhou.github.io/overlay-studio/versions.html) · [官网购买 Pro](https://www.overlaystudio.cn/purchase/#checkout)
+- [版本比较](https://jeszhou.github.io/overlay-studio/versions.html)
 - 发行维护者在仓库根目录运行 `python3 scripts/package-release.py --ref HEAD --output ../overlay-free-release`。源码 ZIP 用于本地安装和导出，dist ZIP 用于静态前端预览。修改构建输入后，先暂存准备发行的源码，再在 `motion-playground` 运行 `npm run build:manifest`，核对清单后随源码一起提交。
 
 ## 授权与致谢

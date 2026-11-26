@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="把带时间码的字幕交给 AI 编排，从 20 张免费动效卡里挑选。用本地编辑台微调，导出透明 MOV 或 WebM，直接叠到原片上。">
-  <title>Overlay Studio · 免费动效编辑台</title>
+  <meta name="description" content="把带时间码的字幕交给 AI 编排，从内置动效卡里挑选。用本地编辑台微调，导出透明 MOV 或 WebM，直接叠到原片上。">
+  <title>Overlay Studio · 动效编辑台</title>
   <link rel="alternate" hreflang="zh-CN" href="./index.html">
   <link rel="alternate" hreflang="en" href="./en.html">
   <link rel="stylesheet" href="./site.css">
@@ -30,9 +30,8 @@
   <main class="wrap" id="content" tabindex="-1">
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-copy">
-        <p class="edition">免费版 · 源码公开</p>
         <h1 id="hero-title">给口播视频，<br>加上透明动效。</h1>
-        <p class="lede">把带时间码的字幕交给 AI 编排，从 20 张免费动效卡里挑选。用本地编辑台微调，导出透明 MOV 或 WebM，直接叠到原片上。</p>
+        <p class="lede">把带时间码的字幕交给 AI 编排，从内置动效卡里挑选。用本地编辑台微调，导出透明 MOV 或 WebM，直接叠到原片上。</p>
         <div class="actions">
           <a class="button primary" href="#install">开始安装</a>
           <a class="button secondary" href="./releases.html">版本与下载</a>
@@ -48,7 +47,7 @@
         <article class="panel ai-panel">
           <h3>让 AI 帮你安装</h3>
           <p>在能操作本机终端的 AI 工具里打开整个仓库根目录。还没下载时，打开准备存放项目的目录，再发送这段指令。</p>
-          <pre id="install-prompt"><code>请在这台电脑上安装并启动 Overlay Studio 免费版。优先使用当前目录已有的源码。
+          <pre id="install-prompt"><code>请在这台电脑上安装并启动 Overlay Studio。优先使用当前目录已有的源码。
 如果还没下载，请从 https://github.com/jeszhou/overlay-studio 获取源码并放进新目录。
 检查 Node.js（至少 22.12）、npm、FFmpeg 和 ffprobe；缺什么就用本机适用的官方安装方式。
 进入 motion-playground，按 package-lock.json 执行 npm ci，然后运行 npm run dev。
@@ -97,7 +96,6 @@ npm run dev</code></pre>
       <span>Overlay Studio · 一页枝鸥</span>
       <nav aria-label="项目链接">
         <a href="./versions.html">版本比较</a>
-        <a href="https://www.overlaystudio.cn/purchase/#checkout">购买 Pro</a>
         <a href="https://github.com/jeszhou/overlay-studio/blob/main/LICENSE">许可</a>
       </nav>
     </div>

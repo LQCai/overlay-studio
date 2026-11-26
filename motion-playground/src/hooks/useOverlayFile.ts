@@ -42,21 +42,31 @@ function when(ms: number | undefined): string {
  *  「AI 改过了吗」这道闸在刷新后的第一次同步上等于不存在 ——
  *  而「改完刷新一下」恰恰是最常见的动作顺序。 */
 const PRINT_KEY = "overlay-studio:last-sync-print";
-function readStoredPrint(): string | null {
+const MTIME_KEY = "overlay-studio:last-sync-mtime";
+
+function scopedKey(base: string, projectId?: string) {
+  return projectId ? `${base}:${projectId}` : base;
+}
+
+function readStoredPrint(projectId?: string): string | null {
   try {
-    return localStorage.getItem(PRINT_KEY);
+    return localStorage.getItem(scopedKey(PRINT_KEY, projectId));
   } catch {
     return null;
   }
 }
-const MTIME_KEY = "overlay-studio:last-sync-mtime";
-function readStoredMtime(): number | null {
+
+function readStoredMtime(projectId?: string): number | null {
   try {
-    const v = localStorage.getItem(MTIME_KEY);
+    const v = localStorage.getItem(scopedKey(MTIME_KEY, projectId));
     return v ? Number(v) : null;
   } catch {
     return null;
   }
+}
+
+function overlayQuery(projectId?: string) {
+  return projectId ? `?projectId=${encodeURIComponent(projectId)}` : "";
 }
 
 interface FileStatus {
@@ -85,15 +95,19 @@ export function useOverlayFile(
   overlay: OverlayDoc | null,
   srt: SrtLine[] | null,
   onPulled: (doc: OverlayDoc) => boolean,
+  projectId?: string,
 ): OverlayFileState {
-  const [syncedPrint, setSyncedPrint] = useState<string | null>(readStoredPrint);
+  const projectRef = useRef(projectId);
+  projectRef.current = projectId;
+  const [syncedPrint, setSyncedPrint] = useState<string | null>(() => readStoredPrint(projectId));
   const syncedRef = useRef(syncedPrint);
   const rememberPrint = (value: string | null) => {
     syncedRef.current = value;
     setSyncedPrint(value);
+    const key = scopedKey(PRINT_KEY, projectRef.current);
     try {
-      if (value === null) localStorage.removeItem(PRINT_KEY);
-      else localStorage.setItem(PRINT_KEY, value);
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
     } catch {
       /* session state remains available */
     }
@@ -106,16 +120,25 @@ export function useOverlayFile(
   const srtRef = useRef(srt);
   srtRef.current = srt;
   /** 我们上次留下的文件修改时间。跟磁盘上的对不上,就说明这中间有别人写过。 */
-  const lastMtime = useRef<number | null>(readStoredMtime());
+  const lastMtime = useRef<number | null>(readStoredMtime(projectId));
   const rememberMtime = (m: number | null) => {
     lastMtime.current = m;
+    const key = scopedKey(MTIME_KEY, projectRef.current);
     try {
-      if (m === null) localStorage.removeItem(MTIME_KEY);
-      else localStorage.setItem(MTIME_KEY, String(m));
+      if (m === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, String(m));
     } catch {
       /* 存不下就退回「只在本次会话里记得」,比整个功能不能用强 */
     }
   };
+
+  useEffect(() => {
+    setSyncedPrint(readStoredPrint(projectId));
+    syncedRef.current = readStoredPrint(projectId);
+    lastMtime.current = readStoredMtime(projectId);
+    setNote(null);
+    setAiReady(false);
+  }, [projectId]); // reset sync fingerprint when switching workspace
 
   const [aiReady, setAiReady] = useState(false);
   const checkAiReady = (st: FileStatus | null) => {
@@ -125,7 +148,9 @@ export function useOverlayFile(
 
   const readStatus = async (): Promise<FileStatus | null> => {
     try {
-      const d = await fetch("/api/overlay-status").then((r) => r.json());
+      const d = await fetch("/api/overlay-status" + overlayQuery(projectRef.current)).then((r) =>
+        r.json(),
+      );
       return d?.ok ? (d as FileStatus) : null;
     } catch {
       return null;
@@ -177,13 +202,14 @@ export function useOverlayFile(
         if (!ok) return;
       }
 
-      const r = await fetch("/api/overlay", {
+      const r = await fetch("/api/overlay" + overlayQuery(projectRef.current), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           doc,
           srt: lines?.length ? toSrtText(lines) : null,
           expectedMtime: st?.current?.mtime ?? null,
+          projectId: projectRef.current ?? doc?.projectId,
         }),
       });
       const d = await r.json().catch(() => null);
@@ -220,7 +246,7 @@ export function useOverlayFile(
     setBusy(true);
     const before = fingerprint(overlayRef.current, srtRef.current);
     try {
-      const r = await fetch("/api/overlay");
+      const r = await fetch("/api/overlay" + overlayQuery(projectRef.current));
       const d = await r.json().catch(() => null);
       if (!d?.ok) {
         alert(
@@ -304,7 +330,7 @@ export function useOverlayFile(
       window.clearInterval(id);
       window.removeEventListener("focus", tick);
     };
-  }, []);
+  }, [projectId]);
 
   const cur = useMemo(() => fingerprint(overlay, srt), [overlay, srt]);
   const synced = syncedPrint === null ? null : syncedPrint === cur;

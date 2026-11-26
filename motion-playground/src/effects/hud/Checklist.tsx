@@ -1,5 +1,7 @@
 import type { EffectDef, EffectProps } from "../types";
 import { useCardElapsed, usePlateSpeed } from "./useTimelineTime";
+import { useStageGeom } from "../../overlay/StageContext";
+import { plateMaxWidth } from "./stageLayout";
 import {
   ACCENT_OPTIONS,
   ACCENT_SWATCH,
@@ -118,19 +120,10 @@ function ckFit(s: string, maxW: number, base: number, oneLineMin: number, min: n
 /** 卡宽上限(安全区):左锚右边缘 ≤ x700、右锚左边缘 ≥ x1220。
  *  人脸线只按默认大小、默认位置(scale=1、offsetX=0)算:拉大就真变大、拖开卡宽锁住只平移;
  *  出画按真实 scale/offsetX 算(离边 48;右锚从右边缩放,右缘固定不外凸) */
-function ckMaxWidth(position: string, ox: number, s: number) {
-  if (position === "right") {
-    // 锚点 right:120,缩放原点在右边:右缘固定在 1920−120+ox,左边缘 = 右缘 − W·s
-    const face = 1920 - 120 - 1220; // 人脸线按 scale=1、ox=0:左缘 = 1800 − W ≥ 1220
-    return Math.min(face, (1920 - 120 + ox - 48) / s);
-  }
-  // left / top-left:锚点 left:120,缩放原点在左边
-  return Math.min(700 - 120, (1920 - 48 - 120 - ox) / s);
-}
 /** 卡高上限(舞台像素,未乘 scale):上下各留 40 */
-function ckMaxHeight(position: string, oy: number, s: number) {
-  if (position === "top-left") return (1040 - 96 - oy) / s;
-  return (2 * (500 - Math.abs(oy))) / s;
+function ckMaxHeight(SH: number, position: string, oy: number, s: number) {
+  if (position === "top-left") return (SH * (1040 / 1080) - 96 - oy) / s;
+  return (2 * (SH * 0.46 - Math.abs(oy))) / s;
 }
 
 type CkRGB = [number, number, number];
@@ -158,6 +151,7 @@ function ckPalette(accent: string) {
 }
 
 function Checklist({ params, playToken }: EffectProps<ChecklistParams>) {
+  const g = useStageGeom();
   const { position, title, items, accent } = params;
   const tp = params as ChecklistParams & { __t?: number; __start?: number; __end?: number };
   const t = useCardElapsed(tp, playToken);
@@ -176,7 +170,7 @@ function Checklist({ params, playToken }: EffectProps<ChecklistParams>) {
   // ── 排版:卡宽受安全区限制;标题 44 起不缩(只换行),每条 33 → 单行微缩到 30 → 两行 ──
   const extra = params as { scale?: number; __scale?: number };
   const cardScale = (Number(extra.scale) || 1) * (Number(extra.__scale) || 1);
-  const W = Math.floor(Math.min(CK_W, ckMaxWidth(position, params.offsetX ?? 0, cardScale)));
+  const W = Math.floor(Math.min(CK_W, plateMaxWidth(g, position, cardScale, params.offsetX ?? 0)));
   const padX = W < CK_W ? 30 : CK_PAD_X;
   const inner = W - padX * 2;
   const tFit = ckFit(title, inner, 44, 44, 44, 0.02);
@@ -191,7 +185,7 @@ function Checklist({ params, playToken }: EffectProps<ChecklistParams>) {
     return { ...f, locked, lh, textH: f.lines.length * lh };
   });
   // 条数多放不下:先收紧行距(行上下留白 30 → 14),还不够再整体等比缩
-  const maxH = ckMaxHeight(position, params.offsetY ?? 0, cardScale);
+  const maxH = ckMaxHeight(g.SH, position, params.offsetY ?? 0, cardScale);
   const rowHOf = (vpad: number) => rows.map((r) => (r.lines.length > 1 ? Math.max(48 + vpad, r.textH + vpad * 0.55) : 48 + vpad));
   const fullOf = (hs: number[]) => CK_PAD_T + headH + hs.reduce((a, b) => a + b, 0) + CK_PAD_B;
   let vpad = 30;

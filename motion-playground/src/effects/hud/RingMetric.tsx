@@ -1,5 +1,6 @@
 import type { EffectDef, EffectProps } from "../types";
 import { useCardElapsed, usePlateSpeed } from "./useTimelineTime";
+import { useStageGeom } from "../../overlay/StageContext";
 import {
   ACCENT_OPTIONS,
   ACCENT_SWATCH,
@@ -169,28 +170,27 @@ function RingMetricView({ params, t: tRaw }: { params: RingMetricParams; t: numb
   // ── 安全区:人脸线 / 不出画;放不下先整体缩,再整体挪进安全带 ──
   // 人脸线只按默认大小(scale=1)、默认位置(offsetX=0)算:拉大就真的变大、拖开就锁住大小只平移;
   // 只有不出画(离画面边 48)按真实 scale / offsetX 算
+  const g = useStageGeom();
+  const { SW: stageW, SH: stageH, margin, faceLeft, faceRight, centerX: midX, edgePad } = g;
   const s = Number((params as { scale?: number }).scale) || 1;
   const ox = params.offsetX ?? 0;
-  const stageW = 1920;
   const pos = position === "left" || position === "right" ? position : "center";
-  // 左锚点从左边缘缩放、右锚点从右边缘缩放(右缘固定在 stageW−120+x,往左长),居中从中心
-  const centerX = (w: number, sc: number, x: number) =>
-    pos === "left" ? 120 + x + (w * sc) / 2 : pos === "right" ? stageW - 120 + x - (w * sc) / 2 : stageW / 2 + x;
+  const centerXFn = (w: number, sc: number, x: number) =>
+    pos === "left" ? margin + x + (w * sc) / 2 : pos === "right" ? stageW - margin + x - (w * sc) / 2 : midX + x;
   let k = 1;
-  // 横版居中也不许压脸:按默认落点归到左/右安全带(正中归左,照参考作品放左侧)
-  const [lo, hi] = centerX(RP_W, 1, 0) <= 960 ? [48, 700] : [1220, 1872];
-  k = Math.min(k, (hi - lo) / RP_W, (stageW - 96) / (RP_W * s));
-  k = Math.min(k, ((1080) - 48) / (H * s)); // 竖直方向不出画(上下各留 24)
+  const [lo, hi] = centerXFn(RP_W, 1, 0) <= midX ? [edgePad, faceLeft] : [faceRight, stageW - edgePad];
+  k = Math.min(k, (hi - lo) / RP_W, (stageW - margin * 2) / (RP_W * s));
+  k = Math.min(k, (stageH - edgePad * 2) / (H * s));
   const Wl = RP_W * k;
   const Hl = H * k;
   // 先按默认大小、默认位置挪进安全带,再按真实大小和位置防出画
-  const cx0 = centerX(Wl, 1, 0);
+  const cx0 = centerXFn(Wl, 1, 0);
   const dx0 = cx0 - Wl / 2 < lo ? lo - (cx0 - Wl / 2) : cx0 + Wl / 2 > hi ? hi - (cx0 + Wl / 2) : 0;
-  const cx = centerX(Wl, s, ox) + dx0;
+  const cx = centerXFn(Wl, s, ox) + dx0;
   const L = cx - (Wl * s) / 2;
   const R = cx + (Wl * s) / 2;
-  const dx = dx0 + (L < 48 ? 48 - L : R > stageW - 48 ? stageW - 48 - R : 0);
-  const outward = centerX(Wl, s, ox) + dx < stageW / 2 ? -1 : 1; // 进场从外侧滑入、退场往外侧收
+  const dx = dx0 + (L < edgePad ? edgePad - L : R > stageW - edgePad ? stageW - edgePad - R : 0);
+  const outward = centerXFn(Wl, s, ox) + dx < midX ? -1 : 1;
 
   // ── 逐拍(照搬 renderAt) ──
   const out = Number.isFinite(dur) ? rpInCubic(rpProg(t, dur - 0.04 - RP_EXIT / spd, RP_EXIT / spd)) : 0;

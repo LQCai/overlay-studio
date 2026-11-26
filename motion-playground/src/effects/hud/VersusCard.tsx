@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import type { EffectDef, EffectProps } from "../types";
 import { useCardElapsed, usePlateSpeed } from "./useTimelineTime";
+import { useStageGeom } from "../../overlay/StageContext";
 import {
   ACCENT_OPTIONS,
   ACCENT_VAR,
@@ -131,10 +132,10 @@ function vsLayout(kicker: string, title: string, note: string, role: VsRole, W: 
 }
 
 function VersusCard({ params, playToken }: EffectProps<VersusCardParams>) {
+  const { SW, SH } = useStageGeom();
   const { aKicker, aTitle, aSub, aAccent, bKicker, bTitle, bSub, winner } = params;
   const tp = params as VersusCardParams & { __t?: number; __start?: number; __end?: number; scale?: number; __scale?: number };
   const tRaw = useCardElapsed(tp, playToken);
-   const SW = 1920;
   const end = tp.__end;
   // 有 __end 才退场:卡片时长 = __end − __start,最后 0.5s 收走;没有就一直停着
   const D = typeof end === "number" ? Math.max(0, end - (tp.__start ?? 0)) : Infinity;
@@ -163,7 +164,6 @@ function VersusCard({ params, playToken }: EffectProps<VersusCardParams>) {
   // 纵向:整组放进安全带;放不下就整体再缩(k),胜方弹大时往上多留 4%
   const [bandTop, bandBottom] = VS_BAND;
   // 安全带(躲脸)只按默认大小算:用户拉大就真的变大;按真实大小只防出画(上下各留 48,放不下才整体缩)
-  const SH = 1080;
   const oy = params.offsetY ?? 0;
   const k1 = Math.min(1, (bandBottom - bandTop) / (H * 1.04));
   const k = Math.min(k1, (SH - 96) / (H * 1.04 * s));

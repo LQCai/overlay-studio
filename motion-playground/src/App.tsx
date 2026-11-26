@@ -32,6 +32,7 @@ import {
   type StudioTab,
 } from "./components/TopBar";
 import { parseOverlay, type OverlayCard, type OverlayDoc } from "./overlay/types";
+import { StageProvider } from "./overlay/StageContext";
 import { parseSrt, type SrtLine } from "./overlay/srt";
 import { lintOverlay, mergeLintConfig, type LintConfig, type LintIssue } from "./overlay/lint";
 import { uploadErrText } from "./uploadErr";
@@ -1309,6 +1310,7 @@ export default function App() {
       />
 
       <main className="stage-col">
+        <StageProvider ratio={overlay?.ratio}>
         <Canvas
           effect={effect}
           ratio={overlay?.ratio}
@@ -1333,6 +1335,7 @@ export default function App() {
           onNudge={handleNudge}
           onPickCard={setSelCardId}
         />
+        </StageProvider>
         {/* 时间线两个模式都常驻:效果库里它标记 ➕ 的插入位置 */}
         <TimelineBar
           duration={duration}

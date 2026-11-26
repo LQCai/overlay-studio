@@ -2,6 +2,8 @@ import { useId } from "react";
 import type { CSSProperties } from "react";
 import type { EffectDef, EffectProps } from "../types";
 import { useCardElapsed, usePlateSpeed } from "./useTimelineTime";
+import { useStageGeom } from "../../overlay/StageContext";
+import { plateWidthWithin } from "./stageLayout";
 import {
   ACCENT_OPTIONS,
   ACCENT_SWATCH,
@@ -53,7 +55,6 @@ export interface GrowthCurveParams {
 const GC_FONT = '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
 const GC_NUM = '"SF Pro Display", "Helvetica Neue", "PingFang SC", sans-serif';
 const GC_MONO = '"SF Mono", "Menlo", "PingFang SC", monospace';
-const GC_FACE_X = 700; // 横版人脸线:左卡右缘 / 右卡左缘(对称)不越过
 const GC_MARGIN = 48;
 const GC_LOW_TOP = 712; // 横版居中:挂到人脸下方
 const GC_LOW_BOTTOM = 1040;
@@ -192,19 +193,15 @@ function gcPalette(accent: string) {
 }
 
 /** 卡的远端边不越过离画面边 limit 的那条线时,允许的最大宽(照 TermCard 的 tWidthWithin) */
-function gcWidthWithin(SW: number, side: string, scale: number, ox: number, limit: number) {
-  const edge = 120; // .hud-anchor 左右锚点离边 120px
-  const s = Math.max(0.2, scale);
-  // 左锚点:缩放原点在左边,右缘 = 120 + ox + W·s;右锚点:新动效根元素从右缘缩放,左缘 = SW−120+ox − W·s
-  return side === "right" ? (SW - edge + ox - limit) / s : (SW - limit - edge - ox) / s;
-}
-
 function GrowthCurve({ params, playToken }: EffectProps<GrowthCurveParams>) {
+  const g = useStageGeom();
+  const { SW, SH, faceLeft, faceRight, edgePad } = g;
+  const lowTop = Math.round(GC_LOW_TOP * (SH / 1080));
+  const lowBottom = Math.round(GC_LOW_BOTTOM * (SH / 1080));
   const { position, kicker, kickerZh, points, unit, drawMs, caption, accent } = params;
   const tp = params as GrowthCurveParams & { __start?: number; __end?: number; scale?: number; __scale?: number;  centerOnStage?: boolean };
   const tRaw = useCardElapsed(tp, playToken);
   const gid = useId().replace(/:/g, "");
-    const SW = 1920, SH = 1080;
   // 有 __end 才退场:卡片时长 = __end − __start,最后 0.5s 收走;没有就一直停着
   const END = typeof tp.__end === "number" ? Math.max(0, tp.__end - (tp.__start ?? 0)) : Infinity;
   const t = Math.max(0, Math.min(END, tRaw));
@@ -221,12 +218,13 @@ function GrowthCurve({ params, playToken }: EffectProps<GrowthCurveParams>) {
   const dir = side === "right" ? 1 : -1; // 从哪侧进、往哪侧收
 
   // ── 最大宽:躲脸只按默认大小、默认位置算,不出画按真实大小、偏移算 ──
+  const faceLim = side === "right" ? faceLeft : faceRight;
   const maxW =
     side === "center"
-      ? Math.min((SW - 2 * GC_MARGIN) / s, low ? 1300 : Infinity)
+      ? Math.min((SW - 2 * GC_MARGIN) / s, low ? SW * 0.68 : Infinity)
       : Math.min(
-          gcWidthWithin(SW, side, 1, 0, SW - GC_FACE_X),
-          gcWidthWithin(SW, side, s, ox, GC_MARGIN),
+          plateWidthWithin(g, side !== "right", 1, 0, faceLim),
+          plateWidthWithin(g, side !== "right", s, ox, edgePad),
         );
 
   // ── 数据 ──
@@ -243,8 +241,8 @@ function GrowthCurve({ params, playToken }: EffectProps<GrowthCurveParams>) {
   // 横排的栏宽按默认大小定(拉大后放不下就整体缩,不退回竖排,保证拉大不会反而变窄)
   const maxW1 =
     side === "center"
-      ? Math.min(SW - 2 * GC_MARGIN, low ? 1300 : Infinity)
-      : gcWidthWithin(SW, side, 1, 0, SW - GC_FACE_X);
+      ? Math.min(SW - 2 * GC_MARGIN, low ? SW * 0.68 : Infinity)
+      : plateWidthWithin(g, side !== "right", 1, 0, faceLim);
   const LW = wide0 ? Math.min(380, maxW1 * 0.97 - (GC_PAD_L + 28 + GC_CW + 36)) : 0;
   const wide = wide0 && LW >= 260; // 太窄横排不下就退回竖排
   const W = wide ? GC_PAD_L + LW + 28 + GC_CW + 36 : 520;
@@ -299,13 +297,13 @@ function GrowthCurve({ params, playToken }: EffectProps<GrowthCurveParams>) {
   const fitZ = Math.min(
     1,
     maxW / W,
-    low ? (GC_LOW_BOTTOM - GC_LOW_TOP) / H : 1,
+    low ? (lowBottom - lowTop) / H : 1,
     (SH - 2 * GC_MARGIN) / (H * s),
   );
   const visH = H * s * fitZ;
   let shiftY = 0;
   if (low) {
-    const top = GC_LOW_TOP + oy;
+    const top = lowTop + oy;
     shiftY = top < 24 ? 24 - top : top + visH > SH - 24 ? SH - 24 - (top + visH) : 0;
   } else if (!onStage) {
     const cy = SH / 2 + oy;
@@ -439,7 +437,7 @@ function GrowthCurve({ params, playToken }: EffectProps<GrowthCurveParams>) {
     ...offsetVars(params),
     opacity: 1, // 盖掉编辑台通用的末尾淡出([data-outro] .hud),退场完全由照搬的动作负责
     ...(side === "right" && !onStage ? { transformOrigin: "right center" } : {}),
-    ...(low ? { top: GC_LOW_TOP, bottom: "auto", ["--anchor-tf" as string]: "translateX(-50%)", transformOrigin: "50% 0" } : {}),
+    ...(low ? { top: lowTop, bottom: "auto", ["--anchor-tf" as string]: "translateX(-50%)", transformOrigin: "50% 0" } : {}),
   };
 
   return (

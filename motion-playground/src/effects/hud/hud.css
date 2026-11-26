@@ -137,13 +137,13 @@
 /* 左列脊柱:左锚点卡从左边缩放,放大不外凸——所有左列卡自动共享同一条左边线 */
 .hud-anchor--left, .hud-anchor--top-left { transform-origin: left center; }
 .hud-anchor--top-left { transform-origin: left top; }
-.hud-anchor--top-left  { left: 120px;  top: 96px; }
-.hud-anchor--top-right { right: 120px; top: 96px; flex-direction: row-reverse; }
-.hud-anchor--left  { left: 120px;  top: 50%; --anchor-tf: translateY(-50%); }
+.hud-anchor--top-left  { left: var(--stage-margin, 120px);  top: var(--stage-anchor-top, 96px); }
+.hud-anchor--top-right { right: var(--stage-margin, 120px); top: var(--stage-anchor-top, 96px); flex-direction: row-reverse; }
+.hud-anchor--left  { left: var(--stage-margin, 120px);  top: 50%; --anchor-tf: translateY(-50%); }
 /* 整卡靠右,但卡内文字保持左对齐(更规整) */
-.hud-anchor--right { right: 120px; top: 50%; --anchor-tf: translateY(-50%); }
-.hud-anchor--top    { left: 50%; top: 110px; --anchor-tf: translateX(-50%); }
-.hud-anchor--bottom { left: 50%; bottom: 120px; --anchor-tf: translateX(-50%); }
+.hud-anchor--right { right: var(--stage-margin, 120px); top: 50%; --anchor-tf: translateY(-50%); }
+.hud-anchor--top    { left: 50%; top: calc(var(--stage-anchor-top, 96px) + 14px); --anchor-tf: translateX(-50%); }
+.hud-anchor--bottom { left: 50%; bottom: var(--stage-anchor-bottom, 120px); --anchor-tf: translateX(-50%); }
 .hud-anchor--center { left: 50%; top: 50%; --anchor-tf: translate(-50%, -50%); }
 
 /* ---- 共享进场动画 ---- */

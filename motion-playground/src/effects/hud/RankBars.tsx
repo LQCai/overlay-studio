@@ -10,6 +10,8 @@ import {
   offsetVars,
   GLASS_DEFAULTS,
 } from "./accent";
+import { useStageGeom } from "../../overlay/StageContext";
+import { plateFrameHeight, plateFrameWidth } from "./stageLayout";
 
 export interface RankBarsParams {
   theme: "dark" | "light";
@@ -37,8 +39,7 @@ const RB_EXIT = 0.5; // 最后 0.5 秒收走
 const RB_T_ROW0 = 0.55; // 第一条开始
 const RB_BAR_DUR = 0.9;
 const RB_SAFE = 0.96; // 字宽是估算的,留一点余量
-const RB_FACE_W = 1920 - 120 - 1220; // 横版左右锚点:卡宽不越过人脸线(左锚右缘 ≤ x700 / 右锚左缘 ≥ x1220)
-const RB_MARGIN = 48; // 出画底线:离画面边 48
+const RB_MARGIN = 48; // 出画底线:离画面边(按画幅缩放由 frame 计算承担)
 const RB_BASE_W = 500; // 参考作品的底板宽
 const RB_PL = 40;
 const RB_PR = 36;
@@ -168,6 +169,7 @@ function rbLayout(rows: RbRow[], title: string, suffix: string, lead: number, W:
 }
 
 function RankBars({ params, playToken }: EffectProps<RankBarsParams>) {
+  const g = useStageGeom();
   const { position, title, rows, suffix, accent } = params;
   const t0 = useCardElapsed(params as RankBarsParams & { __start?: number; __t?: number }, playToken);
   const spd = usePlateSpeed(); // 卡点秒数不动,只缩放动作时长
@@ -205,14 +207,11 @@ function RankBars({ params, playToken }: EffectProps<RankBarsParams>) {
   const s = Math.max(0.2, (Number(extra.scale) || 1) * (Number(extra.__scale) || 1));
   const ox = params.offsetX ?? 0;
   const oy = params.offsetY ?? 0;
-  const SW = 1920;
-  const SH = 1080;
   const onStage = extra.centerOnStage === true; // 「换卡居中」交给 hud.css 的中心缩放
   const side = onStage ? "center" : position === "right" ? "right" : "left";
-  const frameW =
-    side === "left" ? (SW - RB_MARGIN - 120 - ox) / s : side === "right" ? (SW - 120 + ox - RB_MARGIN) / s : (SW - 2 * RB_MARGIN - 2 * Math.abs(ox)) / s;
-  const faceW = onStage ? Infinity : RB_FACE_W;
-  const maxW = Math.min(faceW, frameW, RB_FACE_W); // 版宽最多 580
+  const frameW = plateFrameWidth(g, side, s, ox, RB_MARGIN);
+  const faceW = onStage ? Infinity : g.maxSidePlateW;
+  const maxW = Math.min(faceW, frameW, g.maxSidePlateW);
   // 宽度跟着内容走:短内容保持参考作品的 500,名字长就往宽里让,到上限再换行/缩字
   const z0Lay = rbLayout(list, String(title ?? "").trim(), unit, lead, RB_BASE_W, z);
   const need = Math.max(
@@ -229,7 +228,7 @@ function RankBars({ params, playToken }: EffectProps<RankBarsParams>) {
   const L = rbLayout(list, String(title ?? "").trim(), unit, lead, W, z);
   const H = L.H;
   // 高度上限:不出画按真实 scale
-  const frameH = (SH - 2 * RB_MARGIN - 2 * Math.abs(oy)) / s;
+  const frameH = plateFrameHeight(g, s, oy, RB_MARGIN);
   const fit = Math.min(1, frameH / H, frameW / W);
   const anchorFix: CSSProperties = onStage
     ? {}

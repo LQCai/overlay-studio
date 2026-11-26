@@ -283,8 +283,8 @@
   pointer-events: none;
 }
 .guide-safe {
-  left: 720px;
-  right: 720px;
+  left: var(--face-left, 720px);
+  right: calc(var(--stage-w, 1920px) - var(--face-right, 1200px));
   border: 1px dashed rgba(245, 245, 247, 0.28);
   border-radius: 8px;
 }
@@ -299,15 +299,15 @@
   color: var(--ink-faint);
 }
 .guide-slot {
-  width: 600px;
+  width: var(--slot-w, 600px);
   border: 1px dashed rgba(245, 245, 247, 0.16);
   border-radius: 8px;
 }
 .guide-slot-left {
-  left: 120px;
+  left: var(--stage-margin, 120px);
 }
 .guide-slot-right {
-  right: 120px;
+  right: var(--stage-margin, 120px);
 }
 
 /* 动效槽位:左右各一,内容垂直居中 */
@@ -994,8 +994,16 @@ input[type="range"]::-moz-range-thumb {
   border-radius: 30px;
   z-index: 5; /* 模拟成片:口播小窗在特效层之上 */
 }
-/* focus-card:左侧圆角方框(和 focusCamGeom 同几何) */
+/* focus-card:横版默认落位(竖版由 focusCamGeomAt 行内样式覆盖) */
 .stage-video.is-pip-focus { left: 110px; top: 190px; width: 700px; height: 700px; border-radius: 36px; }
+.stage[data-ratio="v"] .stage-video.is-pip-focus,
+.stage[data-ratio="v"] .stage-video.is-pip-focus-r {
+  left: unset;
+  top: unset;
+  width: unset;
+  height: unset;
+  border-radius: unset;
+}
 
 /* 右栏:删除选中卡 */
 .del-card-btn {

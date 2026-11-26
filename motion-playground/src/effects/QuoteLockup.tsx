@@ -9,6 +9,8 @@ import {
   offsetVars,
   THEME_OPTIONS,
 } from "./hud/accent";
+import { useStageGeom } from "../overlay/StageContext";
+import { plateMaxWidth } from "./hud/stageLayout";
 
 export interface QuoteLockupParams {
   theme: "dark" | "light";
@@ -48,20 +50,6 @@ function qCharEm(c: string) {
   if (/[a-z]/.test(c)) return 0.56;
   return 0.4;
 }
-/** 卡片(缩放前)最大宽:不越人脸线(左锚右缘 ≤700,右锚左缘 ≥1220) */
-function qMaxWidth(side: string, scale: number, ox: number) {
-  const SW = 1920;
-  // 人脸线只按默认大小(scale=1)、默认位置(offsetX=0)算:用户拉大就真的变大、拖开只平移;按真实大小/偏移只防出画(离边 48)
-  return Math.min(qWidthWithin(SW, side, 1, 0, 1220), qWidthWithin(SW, side, scale, ox, 48));
-}
-/** 卡的远端边离远端画面边至少 limit 时的最大宽(横版人脸线 = 1220) */
-function qWidthWithin(SW: number, side: string, scale: number, ox: number, limit: number) {
-  const s = Math.max(0.2, scale);
-  if (side !== "right") return (SW - limit - 120 - ox) / s;
-  // 右锚点 right:120,根元素 transformOrigin 在右边:右缘固定 = SW−120+ox,左缘 = 右缘 − W·s(放大只往左长)
-  return (SW - 120 + ox - limit) / s;
-}
-
 /** mark:0 普通 / 1 被划掉(铺垫里的旧说法) / 2 重点(黄字+下划线+高光);run = 同一个词的序号 */
 type QChar = { c: string; mark: 0 | 1 | 2; run: number };
 
@@ -140,6 +128,7 @@ function qFit(cs: QChar[], maxW: number, base: number, min: number, ls: number):
 }
 
 function QuoteLockup({ params, playToken }: EffectProps<QuoteLockupParams>) {
+  const g = useStageGeom();
   const { side, quote, author, accent } = params;
   const extra = params as { __t?: number; __start?: number; __end?: number; scale?: number; __scale?: number };
   const tRaw = useCardElapsed(extra, playToken);
@@ -159,7 +148,7 @@ function QuoteLockup({ params, playToken }: EffectProps<QuoteLockupParams>) {
 
   // ── 排版:卡宽默认 560(原作),内容长就放宽,不越过安全区;放不下先换行再缩 ──
   const cardScale = (Number(extra.scale) || 1) * (Number(extra.__scale) || 1);
-  const maxCardW = qMaxWidth(side, cardScale, params.offsetX ?? 0) * Q_SAFE;
+  const maxCardW = plateMaxWidth(g, side, cardScale, params.offsetX ?? 0) * Q_SAFE;
   const PADL = 52;
   const PADR = 40;
   const need = Math.max(qWidth(mainSrc, 66, 0.04), ...leadSrc.map((l) => qWidth(l, 44, 0.06))) + PADL + PADR;

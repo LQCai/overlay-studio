@@ -8,6 +8,8 @@ import { EFFECTS } from "./effects/registry";
 import { FxSpeedScope } from "./effects/FxSpeedScope";
 import { outroFade, parseOverlay, type OverlayDoc } from "./overlay/types";
 import {stageSize} from "./overlay/stage-size.mjs";
+import { StageProvider } from "./overlay/StageContext";
+import { stageCssVars } from "./overlay/stageGeom";
 import {ProjectFonts} from "./components/ProjectFonts";
 import "./project-editor.css";
 import "./effects/hud/hud.css";
@@ -92,9 +94,7 @@ const stageStyle = (scale: number, ratio?: string) => {
     top: 0,
     width: w,
     height: h,
-    // 与预览画布一致:满屏元素按画幅铺,竖版导出不沿用横版尺寸
-    ["--stage-w" as string]: `${w}px`,
-    ["--stage-h" as string]: `${h}px`,
+    ...stageCssVars(ratio),
     ["--hud-scale" as string]: scale,
   } as React.CSSProperties;
 };
@@ -162,19 +162,22 @@ function TimelineExport({ doc, scale, speed }: { doc: OverlayDoc; scale: number;
   return (
     <BreathContext.Provider value={doc.breath === true}>
       <ProjectFonts assets={doc.fontAssets}/>
-      <div
-        className={`stage is-hud is-export${doc.glow ? "" : " no-glow"}`}
-        data-export-empty={!active.length}
-        data-export-time={t}
-        data-theme={doc.theme ?? "dark"}
-        style={{
-          ...stageStyle(scale, doc.ratio),
-          ...(doc.font ? { ["--hud-font" as string]: `"${doc.font}"` } : {}),
-          ...inkVars(doc.inkColor),
-        }}
-      >
-        {rendered}
-      </div>
+      <StageProvider ratio={doc.ratio}>
+        <div
+          className={`stage is-hud is-export${doc.glow ? "" : " no-glow"}`}
+          data-ratio={doc.ratio ?? "h"}
+          data-export-empty={!active.length}
+          data-export-time={t}
+          data-theme={doc.theme ?? "dark"}
+          style={{
+            ...stageStyle(scale, doc.ratio),
+            ...(doc.font ? { ["--hud-font" as string]: `"${doc.font}"` } : {}),
+            ...inkVars(doc.inkColor),
+          }}
+        >
+          {rendered}
+        </div>
+      </StageProvider>
     </BreathContext.Provider>
   );
 }

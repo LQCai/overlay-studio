@@ -1,6 +1,6 @@
 /* ── growth-bars 前后两柱 + 涨幅 ── */
-.nv-gb-plate { width: 420px; padding: 28px 32px 26px; box-sizing: border-box; }
-.nv-gb-plate.has-points { width: 560px; }
+.nv-gb-plate { width: min(420px, var(--nv-max-plate-w, 580px)); max-width: var(--nv-max-plate-w, 580px); padding: 28px 32px 26px; box-sizing: border-box; }
+.nv-gb-plate.has-points { width: min(560px, var(--nv-max-plate-w, 580px)); }
 .nv-gb-title { font-size: 34px; font-weight: 900; line-height: 1.2; }
 .nv-gb-note { margin-top: 6px; font-size: 18px; color: var(--nv-muted); }
 .nv-gb-main { display: flex; align-items: flex-end; gap: 28px; margin-top: 10px; }

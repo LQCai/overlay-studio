@@ -1,6 +1,8 @@
 import { useId } from "react";
 import type { EffectProps } from "../types";
 import { useCardElapsed, usePlateSpeed } from "./useTimelineTime";
+import { useStageGeom } from "../../overlay/StageContext";
+import { plateMaxWidth } from "./stageLayout";
 import { ACCENT_SWATCH, ACCENT_VAR, offsetVars } from "./accent";
 import type { PinBoardParams } from "./PinBoard";
 
@@ -18,11 +20,9 @@ type Fit = { fs: number; lines: string[][] };
 
 const MONO = '"SF Mono", Menlo, Consolas, monospace';
 const FONT = 'var(--hud-font, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif)';
-const FACE_X = 700; // 横版人脸左缘约 720:左锚点右缘不越过(右锚点对称 1220)
 const V_MARGIN = 48; // 不出画:离画面边至少 48px
 const SAFE = 0.96; // 字宽是估算的,留一点余量
 const TOP0 = 96; // .hud-anchor--top-left / top-right 离上沿
-const EDGE = 120; // 左右锚点离边
 const FALL = 0.34; // 原作:下落时长
 const DROP = 36; // 原作:下落高度
 const OUTLEN = 0.45;
@@ -112,14 +112,6 @@ function fit(text: string, maxW: number, base: number, oneMin: number, min: numb
 }
 const fitW = (f: Fit, ls: number) => Math.max(0, ...f.lines.map((l) => lineW(l, f.fs, ls)));
 
-/** 卡(缩放前)最大宽:躲脸只按 scale=1、offset=0 算;不出画按真实 scale、offset(右锚点从右缘缩放) */
-function maxWidth(right: boolean, s: number, ox: number) {
-  const SW = 1920;
-  const within = (sc: number, o: number, limit: number) => (right ? SW - EDGE + o - limit : SW - limit - EDGE - o) / Math.max(0.2, sc);
-  const face = SW - FACE_X;
-  return Math.min(within(1, 0, face), within(s, ox, V_MARGIN));
-}
-
 /* 原作尺寸 */
 const L = {
   titleTop: 22, titleFs: 44, titleLS: 4, titleLine: 54, titleH: 64, titleBase: 50,
@@ -128,6 +120,7 @@ const L = {
 };
 
 function PinBoardPlate({ params, playToken }: EffectProps<PinBoardParams>) {
+  const g = useStageGeom();
   const { position, title, subtitle, items, stepMs, accent } = params;
   const t0 = useCardElapsed(params, playToken);
   const spd = usePlateSpeed(); // 卡点秒数不动,只缩放动作时长
@@ -166,7 +159,7 @@ function PinBoardPlate({ params, playToken }: EffectProps<PinBoardParams>) {
   const s = (Number(extra.scale) || 1) * (Number(extra.__scale) || 1);
   const ox = params.offsetX ?? 0;
   const oy = params.offsetY ?? 0;
-  const W = Math.max(280, Math.min(600, maxWidth(right, s, ox) * SAFE));
+  const W = Math.max(280, Math.min(600, plateMaxWidth(g, right ? "right" : "left", s, ox) * SAFE));
   const titleFit = title?.trim() ? fit(title, W - 8, L.titleFs, L.titleFs, 44, L.titleLS / L.titleFs) : null;
   const subFit = subtitle?.trim() ? fit(subtitle, W - L.subPadL - L.subPadR, L.subFs, 32, 30, L.subLS / L.subFs) : null;
   const plateChrome = L.platePadL + L.numML + numW + L.numMR + L.platePadR;

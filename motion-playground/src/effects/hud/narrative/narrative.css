@@ -34,6 +34,7 @@
 }
 
 .nv-plate {
+  max-width: var(--nv-max-plate-w, 580px);
   position: relative;
   background: var(--nv-plate);
   border: 1px solid var(--nv-line);

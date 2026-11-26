@@ -1,4 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
+import { useStageGeom } from "../../../overlay/StageContext";
 import { ACCENT_OPTIONS, ACCENT_VAR, OFFSET_CONTROLS, OFFSET_DEFAULTS, offsetVars, THEME_OPTIONS } from "../accent";
 import { useCardElapsed, usePlateSpeed } from "../useTimelineTime";
 export function secList(v?: string): number[] {
@@ -190,12 +191,18 @@ export function NvRoot({
   style?: CSSProperties;
 }) {
   const position = params.position ?? "left";
+  const g = useStageGeom();
   return (
     <div
       data-fx-role="group"
       data-nv-theme={params.theme === "light" ? "light" : "dark"}
       className={`hud nv ${className} hud-anchor hud-anchor--${position} is-in`}
-      style={{ ["--hud-acc" as string]: ACCENT_VAR[params.accent ?? "orange"] ?? ACCENT_VAR.orange, ...offsetVars(params), ...style }}
+      style={{
+        ["--hud-acc" as string]: ACCENT_VAR[params.accent ?? "orange"] ?? ACCENT_VAR.orange,
+        ["--nv-max-plate-w" as string]: `${g.maxSidePlateW}px`,
+        ...offsetVars(params),
+        ...style,
+      }}
     >
       {children}
     </div>

@@ -1,5 +1,6 @@
 import type { EffectDef, EffectProps } from "../types";
 import { useCardElapsed, usePlateSpeed } from "./useTimelineTime";
+import { useStageGeom } from "../../overlay/StageContext";
 import {
   ACCENT_OPTIONS,
   ACCENT_VAR,
@@ -84,7 +85,7 @@ function ppTokens(text: string): PpTok[] {
 /** 卡片(缩放前 CSS 像素)最大宽:按画幅、锚点、缩放、水平偏移推算。
  *  横版人脸线只按默认位置(offsetX=0)算:手动拖开卡宽锁住,不再越拖越窄;拖开后只防出画(离边 PP_V_MARGIN) */
 function ppMaxWidth(position: string, scale: number, ox: number) {
-  const SW = 1920;
+  const { SW } = useStageGeom();
   const s = Math.max(0.2, scale);
   const edge = 120; // 锚点离边 120px
   if (position === "top-left") {

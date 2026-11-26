@@ -1,6 +1,8 @@
 import type { EffectDef, EffectProps } from "../types";
 import { useId, type CSSProperties } from "react";
 import { useCardElapsed, usePlateSpeed } from "./useTimelineTime";
+import { useStageGeom } from "../../overlay/StageContext";
+import { plateMaxWidth } from "./stageLayout";
 import {
   ACCENT_OPTIONS,
   ACCENT_VAR,
@@ -41,7 +43,6 @@ const OD_STEP_DEG = 48;
 const OD_SPIN = 1.35; // 个位落位时刻(参考作品 SPIN_D)
 const OD_STAGGER = 0.12; // 往高位每位晚落
 const OD_EXIT = 0.5;
-const OD_FACE_X = 700; // 横版人脸左缘约 720
 const OD_V_MARGIN = 48; // 左右至少离画面边
 const OD_INK = "#F4EFE9";
 /** 鼓轮位置(格):起步咬合加速 → 长减速冲过一点 → 落位机械回弹 */
@@ -85,30 +86,18 @@ function odFit(text: string, F0: number, minF: number, avail: number, emOf: (c: 
   if (!two) return { F: Math.max(minF, avail / tot), lines: [chars] };
   return { F: Math.max(minF, Math.min(F0, avail / two.w)), lines: [chars.slice(0, two.at), chars.slice(two.at)] };
 }
-/** 卡片(未乘 scale)允许的最大宽:左/右锚点不越人脸线。
- *  人脸线 / 人脸下方的版面宽只按默认大小、默认位置(scale=1、offsetX=0)算:拉大就真的变大,拖开卡宽锁住只平移;
- *  出画(离画面边 OD_V_MARGIN)按真实 scale、offsetX 算 */
-function odMaxWidth(position: string, scale: number, ox: number) {
-  const SW = 1920;
-  const s = Math.max(0.2, scale);
-  const frame = (SW - 2 * OD_V_MARGIN - 2 * Math.abs(ox)) / s;
-  if (position === "center") return Math.min(580, frame);
-  return Math.min(odWidthWithin(SW, position, 1, 0, SW - OD_FACE_X), odWidthWithin(SW, position, s, ox, OD_V_MARGIN));
-}
-/** 左/右锚点:远端边不越过离画面边 limit 的线时的最大宽 */
-function odWidthWithin(SW: number, position: string, s: number, ox: number, limit: number) {
-  if (position !== "right") {
-    // 左锚点:transform-origin 在左边,左缘 = 120 + ox
-    return (SW - limit - 120 - ox) / s;
-  }
-  // 右锚点:transform-origin 在右边,右缘 = SW-120+ox 固定;放大后左缘 = 右缘 − W·s
-  return (SW - 120 + ox - limit) / s;
-}
 const odMix = (c: string, pct: number, to = "transparent") => `color-mix(in srgb, ${c} ${odClamp(pct, 0, 100).toFixed(1)}%, ${to})`;
 
-/** 横版居中:锚点改成顶边挂在 y712(人脸下方),水平仍居中;缩放从顶边往下 */
-const OD_BELOW_FACE = { top: 712, bottom: "auto", ["--anchor-tf" as string]: "translateX(-50%)", transformOrigin: "50% 0" } as CSSProperties;
 function Odometer({ params, playToken }: EffectProps<OdometerParams>) {
+  const g = useStageGeom();
+  const { SH, maxSidePlateW } = g;
+  const belowFaceTop = Math.round(712 * (SH / 1080));
+  const odBelowFace: CSSProperties = {
+    top: belowFaceTop,
+    bottom: "auto",
+    ["--anchor-tf" as string]: "translateX(-50%)",
+    transformOrigin: "50% 0",
+  };
   const { position, kicker, value, unit, label, accent } = params;
   const t0 = useCardElapsed(params, playToken);
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
@@ -124,7 +113,10 @@ function Odometer({ params, playToken }: EffectProps<OdometerParams>) {
   // ── 排版:先算可用宽 ──
   const extra = params as { scale?: number; __scale?: number };
   const cardScale = (Number(extra.scale) || 1) * (Number(extra.__scale) || 1);
-  const maxW = odMaxWidth(position, cardScale, params.offsetX ?? 0) * 0.96;
+  const maxW =
+    (position === "center"
+      ? Math.min(maxSidePlateW, (g.SW - 2 * OD_V_MARGIN - 2 * Math.abs(params.offsetX ?? 0)) / Math.max(0.2, cardScale))
+      : plateMaxWidth(g, position, cardScale, params.offsetX ?? 0)) * 0.96;
   const PAD_L = 54, PAD_R = 56;
   const inner = Math.max(200, maxW - PAD_L - PAD_R - 24); // 留出落位轻震/闪框的余量
 
@@ -261,7 +253,7 @@ function Odometer({ params, playToken }: EffectProps<OdometerParams>) {
   let eyeIdx = 0, labIdx = 0;
   return (
     // 有终点时退场由自己收(向左收起+鼓轮顺势再转),行内 opacity:1 盖掉 hud.css 通用的 [data-outro] .hud 淡出;右锚点从右边缘放大(换卡居中时交给 CSS)
-    <div className={`hud hud-anchor hud-anchor--${position}`} style={{ ...offsetVars(params), ...(below ? OD_BELOW_FACE : null), ...(dur != null ? { opacity: 1 } : null), ...(position === "right" && (params as { centerOnStage?: boolean }).centerOnStage !== true ? { transformOrigin: "100% 50%" } : null) }}>
+    <div className={`hud hud-anchor hud-anchor--${position}`} style={{ ...offsetVars(params), ...(below ? odBelowFace : null), ...(dur != null ? { opacity: 1 } : null), ...(position === "right" && (params as { centerOnStage?: boolean }).centerOnStage !== true ? { transformOrigin: "100% 50%" } : null) }}>
       <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden>
         <defs>
           {wheels.map((w) => (

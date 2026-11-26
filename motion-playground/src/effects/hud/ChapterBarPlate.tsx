@@ -1,5 +1,6 @@
 import type { EffectProps } from "../types";
-import { STAGE } from "../../stage";
+import { stageGeom } from "../../overlay/stageGeom";
+import { useStageGeom } from "../../overlay/StageContext";
 import { useTimelineTime, usePlateSpeed } from "./useTimelineTime";
 import { ACCENT_VAR, offsetVars } from "./accent";
 import type { ChapterBarParams } from "./ChapterBar";
@@ -60,7 +61,8 @@ function textW(s: string, fs: number, ls: number) {
 
 export function ChapterBarPlate({ params, playToken }: EffectProps<ChapterBarParams>) {
   const { accent, showProgress, progMode, progAccent, progAlpha, hideAt, theme } = params;
-  const { w: SW } = STAGE;
+  const stage = useStageGeom();
+  const SW = stage?.SW ?? stageGeom().SW;
   const tAbs = useTimelineTime(params, playToken); // 章节起始秒、隐藏时段都是时间轴绝对秒
   const spd = usePlateSpeed(); // 卡点秒数不动,只缩放动作时长
   const items = parseChapters(params.chapters);

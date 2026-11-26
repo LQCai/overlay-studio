@@ -1,5 +1,7 @@
 import type { EffectDef, EffectProps } from "../types";
 import { useCardElapsed, usePlateSpeed } from "./useTimelineTime";
+import { useStageGeom } from "../../overlay/StageContext";
+import { plateMaxWidth } from "./stageLayout";
 import {
   ACCENT_OPTIONS,
   ACCENT_VAR,
@@ -130,24 +132,11 @@ function eFit(s: string, maxW: number, base: number, oneLineMin: number, min: nu
  * 按锚点的缩放原点把 scale/offsetX 一起算进去(全局 fxScale 卡里拿不到,只算这张卡自己的 scale)。
  * 横版人脸线只按默认位置(offsetX=0)、默认大小(scale=1)算:手动拖开整块宽度锁住,不再越拖越窄;拖开后只防出画(离边 48)。
  */
-function eMaxWidth(position: string, _ratio: string, ox: number, s: number) {
-  const stageW = 1920;
-  if (position === "left") {
-    const frame = (stageW - 48 - 120 - ox) / s; // 左锚 left:120,缩放原点在左
-    return Math.min(700 - 120, frame);
-  }
-  if (position === "right") {
-    const frame = (stageW - 120 + ox - 48) / s; // 右锚 right:120,新动效从右边缘缩放:右缘固定,左缘 = 右缘 − W·s 不出画
-    return Math.min(stageW - 120 - 1220, frame);
-  }
-  return (stageW - 96 - 2 * Math.abs(ox)) / s; // 居中:不出画、左右各留 48
-}
-
 function EntityChips({ params, playToken }: EffectProps<EntityChipsParams>) {
+  const g = useStageGeom();
   const { position, chips, note, stepMs, accent } = params;
   const tm = params as { __t?: number; __start?: number; __end?: number };
   const tRaw = useCardElapsed(tm, playToken);
-    const ratio = "h";
   // 有 __end 才退场:卡片时长 = __end − __start,最后 0.5s 收走;没有就一直停着
   const dur = typeof tm.__end === "number" ? Math.max(0, tm.__end - (tm.__start ?? 0)) : Infinity;
   const spd = usePlateSpeed(); // 动画速度:卡点(stepMs 排程)秒数不动,每个动作本身按它加快
@@ -167,7 +156,7 @@ function EntityChips({ params, playToken }: EffectProps<EntityChipsParams>) {
   const accBText = accent === "orange" ? "#E8572B" : ACCENT_VAR[accent];
 
   const cardScale = Number((params as { scale?: number }).scale) || 1;
-  const maxW = eMaxWidth(position, ratio, params.offsetX ?? 0, cardScale);
+  const maxW = plateMaxWidth(g, position, cardScale, params.offsetX ?? 0);
   const isA = (c: Chip) => c.style === "dark"; // 「机器方」深底版
   const vsText = (params.vsText ?? "VS").trim();
   const hasVs = !!vsText && list.some((c, i) => i < n - 1 && isA(c) !== isA(list[i + 1]));

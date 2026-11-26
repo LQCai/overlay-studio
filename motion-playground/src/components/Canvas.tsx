@@ -10,7 +10,9 @@ import {
 import type { EffectDef } from "../effects/types";
 import { EFFECTS } from "../effects/registry";
 import {stageSize} from "../overlay/stage-size.mjs";
-import { focusCamGeomAt } from "../effects/hud/camGeom";
+import { StageProvider } from "../overlay/StageContext";
+import { stageCssVars } from "../overlay/stageGeom";
+import { focusCamGeomAt, focusCamObjectPosition } from "../effects/hud/camGeom";
 import { outroFade, type OverlayCard } from "../overlay/types";
 import { useEnter } from "../effects/useAnimation";
 import { FxSpeedScope } from "../effects/FxSpeedScope";
@@ -304,18 +306,18 @@ export function Canvas({
         className={`stage${isHud ? " is-hud" : ""}${glow ? "" : " no-glow"}`}
         data-theme={theme}
         data-pip={pip && pipCard ? pipCard.kind : undefined}
+        data-ratio={ratio ?? "h"}
         style={{
           width: STAGE_W,
           height: STAGE_H,
-          // 口播视频框、章节条等按这两个变量铺满画布;不跟着画幅写,竖版会沿用横版的 1920×1080
-          ["--stage-w" as string]: `${STAGE_W}px`,
-          ["--stage-h" as string]: `${STAGE_H}px`,
+          ...stageCssVars(ratio),
           transform: `translate(-50%, -50%) scale(${scale})`,
           ["--hud-scale" as string]: fxScale,
           ...(font ? { ["--hud-font" as string]: `"${font}"` } : {}),
           ...inkVars(inkColor),
         }}
       >
+        <StageProvider ratio={ratio}>
         {/* 全屏视频垫底:导入真实口播画面实时预览 */}
         {videoUrl && (
           <video
@@ -334,14 +336,14 @@ export function Canvas({
                     const timed = now !== undefined && c.start !== undefined;
                     const el = timed ? now - (c.start as number) : Infinity;
                     const dur = timed && c.end !== undefined ? c.end - (c.start as number) : Infinity;
-                    const g = focusCamGeomAt(pipCard.params as any, el, dur);
+                    const g = focusCamGeomAt(pipCard.params as any, el, dur, ratio);
                     return {
                       left: g.x,
                       top: g.y,
                       width: g.w,
                       height: g.h,
                       borderRadius: g.r,
-                      objectPosition: "50% 45%",
+                      objectPosition: focusCamObjectPosition(ratio),
                       ...(timed ? { transition: "none" } : {}),
                     } as React.CSSProperties;
                   })()
@@ -444,14 +446,23 @@ export function Canvas({
               // 分组:同 seg 的卡进一个竖排容器;容器位置 = 段头(首成员)的 offset,拖段头即拖整段
               const out: ReactNode[] = [];
               const seen = new Set<string>();
-              for (const card of overlayCards) {
+              const cards =
+                ratio === "v"
+                  ? [...overlayCards].sort((a, b) => {
+                      const za = a.kind === "focus-card" ? 0 : 1;
+                      const zb = b.kind === "focus-card" ? 0 : 1;
+                      if (za !== zb) return za - zb;
+                      return overlayCards.indexOf(a) - overlayCards.indexOf(b);
+                    })
+                  : overlayCards;
+              for (const card of cards) {
                 if (!card.seg) {
                   out.push(renderOne(card));
                   continue;
                 }
                 if (seen.has(card.seg)) continue;
                 seen.add(card.seg);
-                const members = overlayCards.filter((c) => c.seg === card.seg);
+                const members = cards.filter((c) => c.seg === card.seg);
                 const head = members[0];
                 out.push(
                   <div
@@ -485,6 +496,7 @@ export function Canvas({
                 </div>
               )}
             </CardShell>}
+        </StageProvider>
       </div>
     </div>
     </BreathContext.Provider>

@@ -1,8 +1,8 @@
 import type { EffectDef, EffectProps } from "../types";
 import { FxVideo } from "./MediaImg";
-import { STAGE } from "../../stage";
+import { useStageGeom } from "../../overlay/StageContext";
 import { useId } from "react";
-import { fcBez, focusCamBox, focusCamGeomAt, focusCardTimes } from "./camGeom";
+import { fcBez, focusCamBox, focusCamGeomAt, focusCamObjectPosition, focusCardTimes, focusContentTop } from "./camGeom";
 import { useCardElapsed, usePlateSpeed } from "./useTimelineTime";
 import {
   ACCENT_OPTIONS,
@@ -108,14 +108,15 @@ function fcLayout(items: string[], hasEyebrow: boolean, wr: number, avH: number)
 
 function FocusCard({ params, playToken }: EffectProps<FocusCardParams>) {
   const p = params as FocusCardParams & { scale?: number; __scale?: number; __start?: number; __end?: number; __t?: number };
+  const stage = useStageGeom();
+  const { SW, SH, ratio } = stage;
   const V = false;
-  const { w: SW, h: SH } = STAGE;
   const uid = useId().replace(/:/g, "");
   const t = useCardElapsed(p, playToken);
   const spd = usePlateSpeed(); // 动画速度:要点卡点(stepMs)和口播缩放/回满屏的几何时刻不动,只加快动作本身
   const D = typeof p.__end === "number" ? Math.max(0, p.__end - (p.__start ?? 0)) : Infinity;
-  const g = focusCamGeomAt(p, t, D);
-  const B = focusCamBox(p);
+  const g = focusCamGeomAt(p, t, D, ratio);
+  const B = focusCamBox(p, ratio);
   const { back0, end } = focusCardTimes(D);
   const acc = ACCENT_VAR[p.accent] ?? ACCENT_VAR.green;
   const side = p.side ?? "left";
@@ -147,14 +148,41 @@ function FocusCard({ params, playToken }: EffectProps<FocusCardParams>) {
   const sc = Math.max(0.2, (Number(p.scale) || 1) * (Number(p.__scale) || 1));
   const ox = Number(p.offsetX) || 0;
   const oy = Number(p.offsetY) || 0;
-  const L = side === "right" ? 150 : B.x + B.w + 100; const faceW = (side === "right" ? B.x - 70 : SW - 110) - L;
-  const wr = Math.max(240, Math.min(faceW, (SW - 48 - L - ox) / sc));
-  const regTop = 100; const regBot = SH - 100;
-  const avH = Math.max(200, Math.min(regBot - regTop, (SH - 96) / sc));
+  const isVertical = ratio === "v";
+  const pad = stage.margin;
+  let L: number;
+  let wr: number;
+  let regTop: number;
+  let regBot: number;
+  let avH: number;
+  let fade: { x1: number; y1: number; x2: number; y2: number };
+  if (isVertical) {
+    const contentTop = focusContentTop(p, ratio) ?? B.y + B.h + 32;
+    L = pad;
+    wr = Math.max(240, (SW - 2 * pad - ox) / sc);
+    regTop = contentTop;
+    regBot = SH - stage.anchorBottom;
+    avH = Math.max(160, regBot - regTop);
+    fade = { x1: 0, y1: 0, x2: 0, y2: 1 };
+  } else {
+    L = side === "right" ? 150 : B.x + B.w + 100;
+    const faceW = (side === "right" ? B.x - 70 : SW - 110) - L;
+    wr = Math.max(240, Math.min(faceW, (SW - stage.edgePad - L - ox) / sc));
+    regTop = 100;
+    regBot = SH - 100;
+    avH = Math.max(200, Math.min(regBot - regTop, (SH - 96) / sc));
+    fade = side === "right" ? { x1: 0, y1: 0, x2: 1, y2: 0 } : { x1: 1, y1: 0, x2: 0, y2: 0 };
+  }
   const lay = fcLayout(items, !!eyebrow, wr, avH);
   const { f, m } = lay;
-  const cy = V ? (regTop + regBot) / 2 : B.y + B.h / 2;
-  const blockTop = Math.max(regTop, Math.min(regBot - lay.blockH, cy - lay.blockH / 2));
+  const cy = isVertical
+    ? regTop + avH / 2
+    : V
+      ? (regTop + regBot) / 2
+      : B.y + B.h / 2;
+  const blockTop = isVertical
+    ? regTop
+    : Math.max(regTop, Math.min(regBot - lay.blockH, cy - lay.blockH / 2));
 
   // 背景:随镜头一起「打开」,收尾时一起淡出(被满屏画面盖住)
   const open = fcEaseOut(P(0, 0.1, 0.9)) * (1 - fcSeg(t, end - 0.5 / spd, end));
@@ -192,16 +220,63 @@ function FocusCard({ params, playToken }: EffectProps<FocusCardParams>) {
   const fe = Math.max(18, Math.min((30 * f) / 70, (wr - 80) / Math.max(1, fcTextW(eyebrow, 1, 6 / 30))));
   const comet = `color-mix(in srgb, ${acc} 35%, white)`;
 
-  // 点阵只铺在要点那一侧,往口播框方向淡出
-  const fade = side === "right" ? { x1: 0, y1: 0, x2: 1, y2: 0 } : { x1: 1, y1: 0, x2: 0, y2: 0 };
-
   return (
     <div
       className="hud"
       style={{ position: "absolute", inset: 0, pointerEvents: "none", opacity: 1, color: `rgb(${ink.join(",")})`, fontFamily: 'var(--hud-font, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif)' }}
     >
-      <div style={{ position: "absolute", inset: 0, background: `radial-gradient(1200px 900px at ${B.x + B.w / 2}px ${B.y + B.h / 2}px, color-mix(in srgb, ${acc} 10%, transparent), transparent 60%), ${BG[p.bg] ?? BG.dark}` }} />
-      <svg width={SW} height={SH} style={{ position: "absolute", left: 0, top: 0, opacity: 0.5 * open }}>
+      <div
+        style={
+          isVertical
+            ? {
+                position: "absolute",
+                left: pad,
+                right: pad,
+                top: Math.max(0, (focusContentTop(p, ratio) ?? B.y + B.h) - 24),
+                bottom: stage.anchorBottom,
+                borderRadius: Math.round(32 * Math.min(stage.rx, stage.ry)),
+                background: `linear-gradient(168deg, color-mix(in srgb, ${acc} 8%, ${BG[p.bg] ?? BG.dark}) 0%, ${BG[p.bg] ?? BG.dark} 55%)`,
+                opacity: open * 0.92,
+                zIndex: 0,
+              }
+            : {
+                position: "absolute",
+                inset: 0,
+                background: `radial-gradient(1200px 900px at ${B.x + B.w / 2}px ${B.y + B.h / 2}px, color-mix(in srgb, ${acc} 10%, transparent), transparent 60%), ${BG[p.bg] ?? BG.dark}`,
+              }
+        }
+      />
+      {!isVertical && (
+        <div
+          style={{
+            position: "absolute",
+            left: g.x,
+            top: g.y,
+            width: g.w,
+            height: g.h,
+            borderRadius: g.r,
+            opacity: open * 0.35,
+            background: `radial-gradient(ellipse at 50% 35%, color-mix(in srgb, ${acc} 14%, transparent), transparent 70%)`,
+            pointerEvents: "none",
+          }}
+        />
+      )}
+      <svg
+        width={SW}
+        height={SH}
+        style={{
+          position: "absolute",
+          left: 0,
+          top: 0,
+          opacity: (isVertical ? 0.22 : 0.5) * open,
+          zIndex: 0,
+          ...(isVertical
+            ? {
+                clipPath: `inset(${(focusContentTop(p, ratio) ?? B.y + B.h) - 40}px 0 0 0)`,
+              }
+            : {}),
+        }}
+      >
         <defs>
           <pattern id={`fcdots${uid}`} width="32" height="32" patternUnits="userSpaceOnUse">
             <circle cx="2" cy="2" r="1.3" fill={light ? "rgba(0,0,0,0.07)" : "rgba(255,255,255,0.06)"} />
@@ -214,20 +289,32 @@ function FocusCard({ params, playToken }: EffectProps<FocusCardParams>) {
         </defs>
         <rect width={SW} height={SH} fill={`url(#fcdots${uid})`} mask={`url(#fcmask${uid})`} />
       </svg>
-      <div
-        style={{
-          position: "absolute", width: 1100, height: 1100, borderRadius: "50%",
-          left: g.x + g.w / 2 - 550 + Math.sin(t * spd * 0.5) * 20, top: g.y + g.h / 2 - 550 + Math.cos(t * spd * 0.4) * 16,
-          background: `radial-gradient(circle, color-mix(in srgb, ${acc} 16%, transparent) 0%, transparent 62%)`,
-          opacity: open * (0.85 + 0.15 * Math.sin(t * spd * 1.3)),
-        }}
-      />
+      {!isVertical && (
+        <div
+          style={{
+            position: "absolute",
+            width: 1100,
+            height: 1100,
+            borderRadius: "50%",
+            left: g.x + g.w / 2 - 550 + Math.sin(t * spd * 0.5) * 20,
+            top: g.y + g.h / 2 - 550 + Math.cos(t * spd * 0.4) * 16,
+            background: `radial-gradient(circle, color-mix(in srgb, ${acc} 16%, transparent) 0%, transparent 62%)`,
+            opacity: open * (0.85 + 0.15 * Math.sin(t * spd * 1.3)),
+          }}
+        />
+      )}
 
       {/* 要点区 */}
       <div
         style={{
-          position: "absolute", left: L, top: blockTop, width: wr, height: lay.blockH,
-          transformOrigin: "0 50%", transform: ox || oy || sc !== 1 ? `translate(${ox}px, ${oy}px) scale(${sc})` : undefined,
+          position: "absolute",
+          left: L,
+          top: blockTop,
+          width: wr,
+          height: lay.blockH,
+          zIndex: 1,
+          transformOrigin: "0 50%",
+          transform: ox || oy || sc !== 1 ? `translate(${ox}px, ${oy}px) scale(${sc})` : undefined,
           filter: undefined,
         }}
       >
@@ -320,14 +407,28 @@ function FocusCard({ params, playToken }: EffectProps<FocusCardParams>) {
         <FxVideo
           src={p.camSrc}
           tStart={Number(p.camDelay) || 0}
-          style={{ position: "absolute", left: g.x, top: g.y, width: g.w, height: g.h, borderRadius: g.r, objectFit: "cover", objectPosition: "50% 45%", zIndex: 6, pointerEvents: "none" }}
+          style={{ position: "absolute", left: g.x, top: g.y, width: g.w, height: g.h, borderRadius: g.r, objectFit: "cover", objectPosition: focusCamObjectPosition(ratio), zIndex: 6, pointerEvents: "none" }}
         />
       )}
 
       {/* 口播框投影:z 7 压在画布的口播小窗之上(外投影不画进框内) */}
-      <div style={{ position: "absolute", left: g.x, top: g.y, width: g.w, height: g.h, borderRadius: g.r, zIndex: 7, pointerEvents: "none", boxShadow: "0 40px 90px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.04)" }} />
+      <div
+        style={{
+          position: "absolute",
+          left: g.x,
+          top: g.y,
+          width: g.w,
+          height: g.h,
+          borderRadius: g.r,
+          zIndex: isVertical ? 3 : 7,
+          pointerEvents: "none",
+          boxShadow: isVertical
+            ? "0 20px 48px rgba(0,0,0,.35), 0 0 0 1px rgba(255,255,255,.06)"
+            : "0 40px 90px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.04)",
+        }}
+      />
       {/* 框线:柔光 / 描边 / 绕框光点(「显示口播落位框」关掉就不画) */}
-      {p.showRing !== false && <svg viewBox={`0 0 ${SW} ${SH}`} style={{ position: "absolute", left: 0, top: 0, width: SW, height: SH, overflow: "visible", zIndex: 7, pointerEvents: "none" }}>
+      {p.showRing !== false && <svg viewBox={`0 0 ${SW} ${SH}`} style={{ position: "absolute", left: 0, top: 0, width: SW, height: SH, overflow: "visible", zIndex: isVertical ? 3 : 7, pointerEvents: "none" }}>
         <rect {...fr(7)} fill="none" style={{ stroke: acc }} strokeOpacity={0.22} strokeWidth={10} opacity={(draw * frameOut * (0.6 + 0.4 * Math.sin(t * spd * 1.6))).toFixed(3)} />
         <rect {...fr(7)} fill="none" style={{ stroke: acc }} strokeWidth={2.5} pathLength={1000} strokeDasharray="1000 1000" strokeDashoffset={(1000 * (1 - draw)).toFixed(2)} opacity={(frameOut * (0.75 + 0.25 * Math.sin(t * spd * 1.6))).toFixed(3)} />
         <rect {...fr(7)} fill="none" style={{ stroke: comet }} strokeWidth={4} strokeLinecap="round" pathLength={1000} strokeDasharray="70 930" strokeDashoffset={(-((Dt(1.05, 0.55) * 110) % 1000)).toFixed(2)} opacity={(cometOn * 0.9).toFixed(3)} />
@@ -340,7 +441,7 @@ function FocusCard({ params, playToken }: EffectProps<FocusCardParams>) {
 export const focusCardDef: EffectDef<FocusCardParams> = {
   id: "focus-card",
   name: "FocusCard",
-  description: "人物聚焦运镜 · 口播缩进左框 + 要点逐条弹入",
+  description: "人物聚焦运镜 · 横版侧栏框 + 要点;竖版 9:16 口播窗 + 下要点",
   tags: ["取景重构", "逐条落位"],
   selfPosition: true,
   defaults: {

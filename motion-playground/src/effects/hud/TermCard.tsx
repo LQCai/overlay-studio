@@ -1,5 +1,7 @@
 import type { EffectDef, EffectProps } from "../types";
 import { useCardElapsed, usePlateSpeed } from "./useTimelineTime";
+import { useStageGeom } from "../../overlay/StageContext";
+import { plateMaxWidth } from "./stageLayout";
 import {
   ACCENT_OPTIONS,
   ACCENT_SWATCH,
@@ -35,8 +37,6 @@ const TP = {
   OUTLEN: 0.5, // 最后 0.5 秒收走
 };
 const T_MONO = '"SF Mono", Menlo, "Helvetica Neue", monospace';
-const T_FACE_X = 700; // 横版人脸左缘约 720,卡不越过这条线(右锚点对称)
-const T_V_MARGIN = 48;
 const T_SAFE = 0.96; // 字宽是估算的,留一点余量
 
 const tClamp = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
@@ -136,27 +136,6 @@ function tDefChars(def: string): TChar[] {
   return cs.map((c, i) => ({ c, key: hasKey && i > at && i < end }));
 }
 
-/** 卡片(缩放前)最大宽:不越过人脸线。
- *  人脸线只按默认大小、默认位置(scale=1、offsetX=0)算:用户拉大或拖开就是自己挑的,卡按比例真变大、
- *  宽度锁住只平移;只有出画这条按真实 scale / offsetX 算(离画面边 T_V_MARGIN)。 */
-function tMaxWidth(_ratio: string, position: string, scale: number, ox: number) {
-  const SW = 1920;
-  const face = SW - T_FACE_X;
-  return Math.min(tWidthWithin(SW, position, 1, 0, face), tWidthWithin(SW, position, scale, ox, T_V_MARGIN));
-}
-
-/** 卡的远端边不越过离画面边 limit 的那条线时,允许的最大宽 */
-function tWidthWithin(SW: number, position: string, scale: number, ox: number, limit: number) {
-  const edge = 120; // .hud-anchor 左右锚点离边 120px
-  const s = Math.max(0.2, scale);
-  if (position !== "right") {
-    // 左锚点:缩放原点在左边,右缘 = 120 + ox + W·s
-    return (SW - limit - edge - ox) / s;
-  }
-  // 右锚点:新动效根元素 transformOrigin 在右边,右缘固定 = SW−120+ox,左缘 = 右缘 − W·s(放大只往左长)
-  return (SW - edge + ox - limit) / s;
-}
-
 /** 强调色 → rgb(插值用)。转变橙照参考作品用椅子的暖琥珀黄 */
 function tAccentRgb(accent: string): [number, number, number] {
   const hex = accent === "orange" ? "#F7C04A" : /^#[0-9a-fA-F]{6}$/.test(accent) ? accent : ACCENT_SWATCH[accent] ?? "#F7C04A";
@@ -166,6 +145,7 @@ function tAccentRgb(accent: string): [number, number, number] {
 const tRgba = (c: [number, number, number], a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
 function TermCard({ params, playToken }: EffectProps<TermCardParams>) {
+  const stageG = useStageGeom();
   const { position, en, term, def, accent } = params;
   const t0 = useCardElapsed(params as TermCardParams & { __start?: number; __t?: number }, playToken);
   const extra = params as { scale?: number; __scale?: number; __start?: number; __end?: number };
@@ -180,7 +160,7 @@ function TermCard({ params, playToken }: EffectProps<TermCardParams>) {
 
   // ── 排版:先定卡宽(安全区),再定各行字号和断行 ──
   const cardScale = (Number(extra.scale) || 1) * (Number(extra.__scale) || 1);
-  const maxW = tMaxWidth("h", position, cardScale, params.offsetX ?? 0) * T_SAFE;
+  const maxW = plateMaxWidth(stageG, position, cardScale, params.offsetX ?? 0) * T_SAFE;
   const W = Math.round(Math.max(300, Math.min(TP.W, maxW)));
   const avail = W - TP.padL - TP.padR;
   const enCs: TChar[] = Array.from(en ?? "").map((c) => ({ c, key: false }));
@@ -197,8 +177,8 @@ function TermCard({ params, playToken }: EffectProps<TermCardParams>) {
 
   // 竖直方向不出画:卡太高时先整体挪回画内,还放不下再整体缩小(只在内容极长、又放得很大时才会发生)
   const sy = cardScale;
-  const anchorCy = 540 + (params.offsetY ?? 0);
-  const stageH = 1080;
+  const anchorCy = stageG.SH / 2 + (params.offsetY ?? 0);
+  const stageH = stageG.SH;
   const room = stageH - 48;
   const fitZ = H * sy > room ? room / (H * sy) : 1;
   const halfH = (H * sy * fitZ) / 2;

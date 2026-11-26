@@ -1,6 +1,7 @@
 import type { EffectDef, EffectProps } from "../types";
 import type { CSSProperties } from "react";
 import { useCardElapsed, usePlateSpeed } from "./useTimelineTime";
+import { useStageGeom } from "../../overlay/StageContext";
 import {
   ACCENT_OPTIONS,
   ACCENT_VAR,
@@ -192,8 +193,7 @@ function BlurText({ params, playToken }: EffectProps<BlurTextParams>) {
   const s = Math.max(0.2, (Number(extra.scale) || 1) * (Number(extra.__scale) || 1));
   const ox = params.offsetX ?? 0;
   const oy = params.offsetY ?? 0;
-  const SW = 1920;
-  const SH = 1080;
+  const { SW, SH } = useStageGeom();
   const cx = SW / 2 + ox;
   // 人脸线 / 脸下方那条带只按默认大小、默认位置(scale=1、offset=0)算:手动拖开或拉大排版锁住,
   // 拖开只平移、拉大就真变大;只有出画按真实 scale 和 offset 算

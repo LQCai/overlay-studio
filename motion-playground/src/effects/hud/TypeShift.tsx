@@ -1,6 +1,8 @@
 import { useId } from "react";
 import type { EffectDef, EffectProps } from "../types";
 import { useCardElapsed, usePlateSpeed } from "./useTimelineTime";
+import { useStageGeom } from "../../overlay/StageContext";
+import { plateMaxWidth } from "./stageLayout";
 import {
   ACCENT_OPTIONS,
   ACCENT_VAR,
@@ -57,8 +59,6 @@ const tpSpring = (t: number, dur = 0.62) => {
 
 /* 安全区:左锚点右缘 ≤ 700、右锚点左缘 ≥ 1220。字宽用估算(导出逐帧确定),靠 TP_SAFE 留余量。 */
 const TP_SAFE = 0.96;
-const TP_FACE_X = 700;
-const TP_V_MARGIN = 48;
 const TP_FONT = 'var(--hud-font, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif)';
 const tpIsWide = (c: string) => (c.codePointAt(0) ?? 0) >= 0x2e80;
 const tpIsWord = (c: string) => /[A-Za-z0-9]/.test(c);
@@ -70,25 +70,6 @@ function tpCharEm(c: string) {
   if (/[a-z]/.test(c)) return 0.56;
   return 0.4;
 }
-/** 卡片(缩放前)最大宽:按画幅、锚点、卡片大小、水平偏移推算。
- *  横版人脸线只按默认位置(offsetX=0)算:手动拖开后卡宽锁住只平移,只防出画(离画面边 TP_V_MARGIN) */
-function tpMaxWidth(position: string, scale: number, ox: number) {
-  const SW = 1920;
-  const s = Math.max(0.2, scale);
-  if (position === "left" || position === "right") {
-    // 人脸线只按默认大小(scale=1)、默认位置算:用户拉大就真的变大(盖脸是自己选的);按真实大小/偏移只防出画
-    return Math.min(tpWidthWithin(SW, position, 1, 0, SW - TP_FACE_X), tpWidthWithin(SW, position, s, ox, TP_V_MARGIN));
-  }
-  return (2 * (SW / 2 - Math.abs(ox) - (60))) / s;
-}
-/** 左/右锚点:远端边不越过离画面边 limit 的线时的最大宽(两侧都从近画面边那条边缩放,放大只往里长) */
-function tpWidthWithin(SW: number, position: string, s: number, ox: number, limit: number) {
-  const edge = 120;
-  if (position === "left") return (SW - limit - edge - ox) / s;
-  // 右锚点:根元素 transformOrigin 在右边,右缘固定 = SW−120+ox,左缘 = 右缘 − W·s
-  return (SW - edge + ox - limit) / s;
-}
-
 type TpRole = "hero" | "mid" | "small";
 const TP_ROLE_K: Record<TpRole, number> = { hero: 1, mid: 0.6, small: 0.36 };
 type TpCh = { ch: string; comma: boolean; acc: boolean; i: number; ai: number; em: number };
@@ -128,6 +109,7 @@ const tpStep = (sameLine: boolean, prevF: number, F: number, kSame: number, kNex
   Math.abs(prevF - F) < 0.5 ? (sameLine ? kSame : kNext) * F : 0.3 * prevF + 0.9 * F + 6;
 
 function TypeShift({ params, playToken }: EffectProps<TypeShiftParams>) {
+  const g = useStageGeom();
   const { position, lines, shiftAtMs } = params;
   const t = useCardElapsed(params as { __t?: number; __start?: number }, playToken);
   const spd = usePlateSpeed(); // 卡点秒数不动,只缩放动作时长
@@ -178,9 +160,9 @@ function TypeShift({ params, playToken }: EffectProps<TypeShiftParams>) {
   // ── 排版:先算可用宽,能一行就一行(差一点就微缩),否则长行折两行,再不行缩字号到 44,最后贪心折行 ──
   const extra = params as { scale?: number; __scale?: number };
   const cardScale = (Number(extra.scale) || 1) * (Number(extra.__scale) || 1);
-  const maxW = tpMaxWidth(position, cardScale, params.offsetX ?? 0) * TP_SAFE;
+  const maxW = plateMaxWidth(g, position, cardScale, params.offsetX ?? 0) * TP_SAFE;
   const cyAnchor = 540 + (params.offsetY ?? 0);
-  const maxH = (2 * Math.min(1080 - 30 - cyAnchor, cyAnchor - 30)) / cardScale;
+  const maxH = (2 * Math.min(g.SH - 30 - cyAnchor, cyAnchor - 30)) / cardScale;
   const FS0 = 96;
   const FMIN = 44;
   const fitAt = (F: number, mode: "none" | "two" | "greedy") => {

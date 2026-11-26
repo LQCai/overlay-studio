@@ -1,5 +1,6 @@
 import type { EffectDef, EffectProps } from "../types";
 import { useCardElapsed, usePlateSpeed } from "./useTimelineTime";
+import { useStageGeom } from "../../overlay/StageContext";
 import { ACCENT_SWATCH, OFFSET_CONTROLS, OFFSET_DEFAULTS, offsetVars } from "./accent";
 import type { CSSProperties } from "react";
 
@@ -189,8 +190,7 @@ function Terminal3D({ params, playToken }: EffectProps<Terminal3DParams>) {
   const s = Math.max(0.2, (Number(ex.scale) || 1) * (Number(ex.__scale) || 1));
   const ox = params.offsetX ?? 0;
   const oy = params.offsetY ?? 0;
-  const SW = 1920;
-  const SH = 1080;
+  const { SW, SH } = useStageGeom();
   const within = (sc: number, x: number, limit: number) => (right ? (SW - 120 + x - limit) / sc : (SW - limit - 120 - x) / sc);
   const maxW = Math.min(within(1, 0, right ? 1220 : SW - 700), within(s, ox, 48));
   const side = (k: TpKind, f: number) => (k === "❯" ? Math.round(f * 2.3) : 0); // ❯ 行右侧留给转圈 / 用时

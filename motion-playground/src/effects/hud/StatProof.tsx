@@ -1,4 +1,6 @@
 import type { EffectDef, EffectProps } from "../types";
+import { useStageGeom } from "../../overlay/StageContext";
+import { plateMaxWidth } from "./stageLayout";
 import { useCardElapsed, usePlateSpeed } from "./useTimelineTime";
 import {
   ACCENT_OPTIONS,
@@ -164,33 +166,8 @@ function spxFootChars(s: string): SpxChar[] {
   return cs.map((ch, i) => ({ ch, hot: i >= cut }));
 }
 
-/** 卡片 CSS 宽上限(锚点缩放前):横版不越过人脸线(左锚右缘 ≤ x700、右锚左缘 ≥ x1220),
-        按锚点的缩放原点把 scale / offsetX 一起算进去。
-    横版人脸线只按默认位置(offsetX=0)算:手动拖开后卡宽锁住只平移,拖动后只防出画(离画面边 48) */
-function spxMaxW(position: string, s: number, ox: number) {
-  const SW = 1920;
-  const M = 48;
-  const left = position === "left" || position === "top-left";
-  if (!left && position !== "right" && position !== "top-right") {
-    // 居中:整张不出画,左右各留 48
-    return (SW - 2 * M - 2 * Math.abs(ox)) / s;
-  }
-  // 人脸线只按默认大小(scale=1)算:用户拉大就真的变大,只防出画(真实 scale / offset)
-  return Math.min(spxWidthWithin(SW, left, 1, 0, 1220), spxWidthWithin(SW, left, s, ox, M));
-}
-
-/** 卡的远端边不越过离画面边 limit 的那条线时,允许的最大宽 */
-function spxWidthWithin(SW: number, left: boolean, s: number, ox: number, limit: number) {
-  const E = 120; // 锚点离边
-  if (left) {
-    // transform-origin 在左边:右缘 = 120 + ox + W·s
-    return (SW - limit - E - ox) / s;
-  }
-  // 新动效右锚点 transform-origin 在右边:右缘固定 = SW−120+ox,左缘 = 右缘 − W·s
-  return (SW - E + ox - limit) / s;
-}
-
 function StatProof({ params, playToken }: EffectProps<StatProofParams>) {
+  const stage = useStageGeom();
   const { position, kicker, kickerZh, prefix, footEn, footZh, accent } = params;
   const t = useCardElapsed(params as unknown as { __t?: number; __start?: number }, playToken);
   const spd = usePlateSpeed(); // 卡点秒数不动,只缩放动作时长
@@ -238,7 +215,7 @@ function StatProof({ params, playToken }: EffectProps<StatProofParams>) {
   // ── 安全区排版(ref px) ──
   const s = Math.max(0.2, (Number(ext.scale) || 1) * (Number(ext.__scale) || 1));
   // 右上 / 右下角标外凸 10px,一起算进安全区
-  const Wmax = spxMaxW(position, s, params.offsetX ?? 0) * SPX_REF_SCALE - 12;
+  const Wmax = plateMaxWidth(stage, position, s, params.offsetX ?? 0) * SPX_REF_SCALE - 12;
   const labelText = [kicker, kickerZh].map((x) => (x ?? "").trim()).filter(Boolean).join(" · ");
   const labelCs: SpxChar[] = Array.from(labelText).map((ch) => ({ ch, hot: false }));
   const footCs = spxFootChars((footZh ?? "").trim());

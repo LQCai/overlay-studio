@@ -28,6 +28,7 @@
   --hud-alert: #e88686;
   --hud-green: #6fd08c;
   --hud-orange: #f0a24f;
+  --hud-yellow: #ffe600;
   --hud-glass: linear-gradient(160deg, rgba(255, 255, 255, 0.11), rgba(255, 255, 255, 0.045));
   --hud-glass-brd: rgba(255, 255, 255, 0.22);
   --hud-track: rgba(255, 255, 255, 0.16);
@@ -55,6 +56,7 @@
   --hud-alert: #cf5555;
   --hud-green: #1f9d55;
   --hud-orange: #d97a1c;
+  --hud-yellow: #e6cf00;
   /* 真毛玻璃:半透明白渐变,透出背景氛围光,科技感 */
   --hud-glass: linear-gradient(160deg, rgba(255, 255, 255, 0.52), rgba(255, 255, 255, 0.20));
   --hud-glass-brd: rgba(255, 255, 255, 0.85);

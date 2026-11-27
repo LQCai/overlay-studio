@@ -11,12 +11,13 @@ export const ACCENT_VAR: Record<string, string> = {
   alert: "var(--hud-alert)",
   green: "var(--hud-blue)" /* 兼容旧值,渲染为蓝 */,
   orange: "var(--hud-orange)",
+  yellow: "var(--hud-yellow)",
 };
 
 /** 精修版卡逐帧算色要用的色值(和 hud.css 暗底令牌一致);旧值同样落到蓝 */
 export const ACCENT_SWATCH: Record<string, string> = {
   pink: "#5fa0fa", blue: "#5fa0fa", teal: "#5fa0fa", violet: "#5fa0fa",
-  lav: "#5fa0fa", alert: "#e88686", green: "#5fa0fa", orange: "#f0a24f",
+  lav: "#5fa0fa", alert: "#e88686", green: "#5fa0fa", orange: "#f0a24f", yellow: "#ffe600",
 };
 
 /** 参数面板里"强调色"下拉的通用选项。
@@ -26,6 +27,7 @@ export const ACCENT_OPTIONS = [
   { label: "数据蓝", value: "blue" },
   { label: "否定红", value: "alert" },
   { label: "转变橙", value: "orange" },
+  { label: "闲鱼黄", value: "yellow" },
 ];
 
 /** 主题下拉通用选项 */

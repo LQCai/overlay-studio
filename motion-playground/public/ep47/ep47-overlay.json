@@ -1,0 +1,496 @@
+{
+  "version": 1,
+  "theme": "dark",
+  "cards": [
+    {
+      "id": "card-1",
+      "kind": "chapter-bar",
+      "start": 0,
+      "end": 204.5,
+      "params": {
+        "chapters": "标签定流量 0 | 三类标签 24 | 搜索排名 57 | 货找人推荐 105 | 人群乱断流 137 | 破局拉粉 178",
+        "accent": "blue"
+      }
+    },
+    {
+      "id": "card-2",
+      "kind": "blur-text",
+      "start": 0.13,
+      "end": 6.07,
+      "params": {
+        "position": "center",
+        "text": "链接标签|行为权重|+人群标签|=*流量*",
+        "staggerMs": 550,
+        "accent": "blue"
+      }
+    },
+    {
+      "id": "card-3",
+      "kind": "tag-mismatch",
+      "start": 7.7,
+      "end": 11.3,
+      "params": {
+        "position": "left",
+        "platform": "闲鱼",
+        "productTags": "店铺品类|主营链接|数码",
+        "crowdTags": "不会买|误推人群|零意向",
+        "hook": "人群乱了 · 断流",
+        "accent": "yellow"
+      }
+    },
+    {
+      "id": "card-4",
+      "kind": "pin-board",
+      "start": 11.37,
+      "end": 15.07,
+      "seg": "hook",
+      "params": {
+        "position": "left",
+        "title": "常见问题",
+        "subtitle": "听着像玄学",
+        "items": "推给不会买的人|链接/用户标签是啥|怎么优化",
+        "stepMs": 900,
+        "accent": "alert"
+      }
+    },
+    {
+      "id": "card-5",
+      "kind": "type-shift",
+      "start": 15.07,
+      "end": 24.4,
+      "params": {
+        "position": "center",
+        "lines": "*三类标签*|— 一条视频讲清楚",
+        "shiftAtMs": 1200,
+        "accent": "blue"
+      }
+    },
+    {
+      "id": "card-6",
+      "kind": "step-timeline",
+      "start": 24.4,
+      "end": 34.5,
+      "params": {
+        "position": "left",
+        "title": "《*三类标签*》",
+        "steps": "商品链接标签|用户人群标签|行为权重标签",
+        "revealed": 3,
+        "accent": "blue",
+        "tagZh": "闲鱼流量"
+      }
+    },
+    {
+      "id": "card-7",
+      "kind": "focus-card",
+      "start": 24.73,
+      "end": 34.5,
+      "params": {
+        "side": "right",
+        "bg": "mist",
+        "items": "类目成色|买家画像|浏览咨询率",
+        "stepMs": 2400,
+        "accent": "blue",
+        "eyebrow": "先要分清"
+      },
+      "lintOff": ["missing-cam"]
+    },
+    {
+      "id": "card-8",
+      "kind": "term-card",
+      "start": 34.5,
+      "end": 40.2,
+      "params": {
+        "position": "left",
+        "en": "Listing Tags",
+        "term": "商品链接标签",
+        "def": "类目、品牌、成色等，发布时可自己编辑。",
+        "accent": "blue"
+      }
+    },
+    {
+      "id": "card-9",
+      "kind": "rank-bars",
+      "start": 36.23,
+      "end": 47.77,
+      "params": {
+        "position": "right",
+        "title": "人群标签 · 示意",
+        "rows": "地区偏好,35|年龄层,30|消费偏好,35",
+        "suffix": "%",
+        "accent": "blue"
+      }
+    },
+    {
+      "id": "card-10",
+      "kind": "pin-board",
+      "start": 40.2,
+      "end": 47.77,
+      "seg": "crowd-match",
+      "params": {
+        "position": "left",
+        "title": "匹配示例",
+        "subtitle": "常搜玩具车",
+        "items": "浏览模型玩具|标签相匹配|更容易刷到",
+        "stepMs": 1900,
+        "accent": "blue"
+      }
+    },
+    {
+      "id": "card-11",
+      "kind": "checklist",
+      "start": 47.77,
+      "end": 56.73,
+      "params": {
+        "position": "right",
+        "title": "行为权重标签",
+        "items": "浏览量|咨询量|点击率|咨询率",
+        "checked": 4,
+        "stepMs": 1100,
+        "accent": "blue"
+      }
+    },
+    {
+      "id": "card-31",
+      "kind": "term-card",
+      "start": 40.5,
+      "end": 47.5,
+      "params": {
+        "position": "left",
+        "en": "Audience Tags",
+        "term": "用户人群标签",
+        "def": "地区、年龄、消费偏好等买家画像。",
+        "accent": "blue"
+      }
+    },
+    {
+      "id": "card-32",
+      "kind": "odometer",
+      "start": 61,
+      "end": 66.5,
+      "params": {
+        "position": "right",
+        "kicker": "RELATION",
+        "value": 3,
+        "unit": "类",
+        "label": "三种标签如何联动",
+        "accent": "blue"
+      }
+    },
+    {
+      "id": "card-12",
+      "kind": "versus-card",
+      "start": 56.73,
+      "end": 66.83,
+      "params": {
+        "aKicker": "决定",
+        "aTitle": "搜索排名",
+        "aSub": "商品标签 + 行为权重",
+        "bKicker": "共同作用",
+        "bTitle": "类目 / 关键词",
+        "bSub": "被更多人点击就靠前",
+        "winner": "a"
+      }
+    },
+    {
+      "id": "card-13",
+      "kind": "growth-bars",
+      "start": 66.83,
+      "end": 81,
+      "params": {
+        "position": "left",
+        "title": "同品*1000曝光* · 谁更吸睛",
+        "note": "示意对比",
+        "aLabel": "你",
+        "aValue": 100,
+        "bLabel": "同行",
+        "bValue": 50,
+        "unit": "次浏览",
+        "sticker": "+100%",
+        "pointsTitle": "",
+        "points": "",
+        "accent": "blue"
+      }
+    },
+    {
+      "id": "card-14",
+      "kind": "stat-proof",
+      "start": 68.1,
+      "end": 76,
+      "params": {
+        "position": "right",
+        "kicker": "CTR",
+        "kickerZh": "曝光",
+        "value": 1000,
+        "suffix": "",
+        "footEn": "SAME POOL",
+        "footZh": "平台给相同流量池 · 示意",
+        "countMs": 1400,
+        "accent": "blue"
+      },
+      "dimAt": 81
+    },
+    {
+      "id": "card-33",
+      "kind": "punch-pill",
+      "start": 79,
+      "end": 87.5,
+      "params": {
+        "position": "top-left",
+        "text": "停留↑ → 排名↑",
+        "accent": "blue"
+      }
+    },
+    {
+      "id": "card-15",
+      "kind": "ring-metric",
+      "start": 76,
+      "end": 88.1,
+      "params": {
+        "position": "right",
+        "kicker": "ATTENTION",
+        "value": 72,
+        "max": 100,
+        "unit": "%",
+        "label": "更能吸引停留 · 示意",
+        "accent": "blue"
+      },
+      "dimAt": 95.1
+    },
+    {
+      "id": "card-16",
+      "kind": "pin-board",
+      "start": 88.1,
+      "end": 98,
+      "seg": "search",
+      "params": {
+        "position": "left",
+        "title": "搜索逻辑",
+        "subtitle": "人找货",
+        "items": "停留变长|排名抬高|权重高→关联标签靠前",
+        "stepMs": 2200,
+        "accent": "blue"
+      }
+    },
+    {
+      "id": "card-17",
+      "kind": "punch-pill",
+      "start": 98,
+      "end": 105,
+      "params": {
+        "position": "bottom",
+        "text": "本质是人在搜货",
+        "accent": "blue"
+      }
+    },
+    {
+      "id": "card-18",
+      "kind": "versus-card",
+      "start": 105,
+      "end": 115,
+      "params": {
+        "aKicker": "搜索",
+        "aTitle": "人找货",
+        "aSub": "前两标签主导",
+        "bKicker": "推荐",
+        "bTitle": "货找人",
+        "bSub": "人群标签介入",
+        "winner": "none"
+      }
+    },
+    {
+      "id": "card-19",
+      "kind": "punch-pill",
+      "start": 115,
+      "end": 122,
+      "params": {
+        "position": "top-right",
+        "text": "首页推荐·猜你喜欢",
+        "accent": "orange"
+      }
+    },
+    {
+      "id": "card-20",
+      "kind": "blur-text",
+      "start": 122,
+      "end": 133,
+      "params": {
+        "position": "center",
+        "text": "商品标签|×|人群标签|=*被刷到*",
+        "staggerMs": 700,
+        "accent": "orange"
+      }
+    },
+    {
+      "id": "card-34",
+      "kind": "punch-pill",
+      "start": 126,
+      "end": 132.5,
+      "params": {
+        "position": "bottom",
+        "text": "推给有意向的人",
+        "accent": "orange"
+      }
+    },
+    {
+      "id": "card-21",
+      "kind": "entity-chips",
+      "start": 133,
+      "end": 145,
+      "params": {
+        "position": "left",
+        "chips": "light|推荐引擎|货找人\ndark|行为权重|好才加推",
+        "note": "RULE|权重越好越推",
+        "stepMs": 1200,
+        "accent": "orange"
+      }
+    },
+    {
+      "id": "card-35",
+      "kind": "blur-text",
+      "start": 138,
+      "end": 144.5,
+      "params": {
+        "position": "top",
+        "text": "Wifi等|*弱协同*|权重好才推",
+        "staggerMs": 600,
+        "accent": "orange"
+      }
+    },
+    {
+      "id": "card-22",
+      "kind": "waterfall-bridge",
+      "start": 145,
+      "end": 155,
+      "params": {
+        "position": "right",
+        "kickerEn": "FEED",
+        "kickerZh": "推荐条件",
+        "title": "权重下降 · 推流减少",
+        "start": "初始推流:80",
+        "steps": "权重降低:-30",
+        "endLabel": "剩余推流",
+        "unit": "%",
+        "accent": "orange"
+      }
+    },
+    {
+      "id": "card-23",
+      "kind": "type-shift",
+      "start": 155,
+      "end": 168,
+      "params": {
+        "position": "center",
+        "lines": "*三类关系* recap|— 搜索 + 推荐 = 总流量",
+        "shiftAtMs": 1500,
+        "accent": "blue"
+      }
+    },
+    {
+      "id": "card-36",
+      "kind": "checklist",
+      "start": 160,
+      "end": 168,
+      "params": {
+        "position": "right",
+        "title": "三类关系 · 口述",
+        "items": "商品+行为=搜索|+人群=推荐",
+        "checked": 2,
+        "stepMs": 3200,
+        "accent": "blue"
+      }
+    },
+    {
+      "id": "card-24",
+      "kind": "quote-lockup",
+      "start": 168,
+      "end": 178,
+      "params": {
+        "side": "left",
+        "quote": "商品+行为|定搜索|+人群|定推荐",
+        "author": "— 本节小结",
+        "accent": "blue"
+      }
+    },
+    {
+      "id": "card-25",
+      "kind": "punch-pill",
+      "start": 178,
+      "end": 186,
+      "params": {
+        "position": "top-left",
+        "text": "人群乱 = 找错人",
+        "accent": "alert"
+      }
+    },
+    {
+      "id": "card-26",
+      "kind": "checklist",
+      "start": 186,
+      "end": 198,
+      "params": {
+        "position": "left",
+        "title": "断流链条",
+        "items": "匹配不到人|兴趣低|权重降|推流减|断流",
+        "checked": 5,
+        "stepMs": 2000,
+        "accent": "alert"
+      }
+    },
+    {
+      "id": "card-27",
+      "kind": "pin-board",
+      "start": 178,
+      "end": 190,
+      "seg": "causes",
+      "params": {
+        "position": "right",
+        "title": "常见原因",
+        "subtitle": "人群乱",
+        "items": "错误补单拉路人|标签写错|买家不感兴趣",
+        "stepMs": 2600,
+        "accent": "alert"
+      }
+    },
+    {
+      "id": "card-28",
+      "kind": "focus-card",
+      "start": 190,
+      "end": 200,
+      "params": {
+        "side": "right",
+        "bg": "dark",
+        "items": "粉丝价|投流优惠|拉精准粉",
+        "stepMs": 2500,
+        "accent": "blue",
+        "eyebrow": "破局 · 很简单"
+      },
+      "lintOff": ["missing-cam"]
+    },
+    {
+      "id": "card-29",
+      "kind": "checklist",
+      "start": 200,
+      "end": 204.5,
+      "params": {
+        "position": "left",
+        "title": "精准人群进场",
+        "items": "粉丝价拉粉|投源优惠|提升行为权重",
+        "checked": 3,
+        "stepMs": 1200,
+        "accent": "blue"
+      }
+    },
+    {
+      "id": "card-30",
+      "kind": "quote-lockup",
+      "start": 201,
+      "end": 204.5,
+      "params": {
+        "side": "right",
+        "quote": "剩下的|就是|*持续上新*",
+        "author": "— 收尾",
+        "accent": "blue"
+      }
+    }
+  ]
+}

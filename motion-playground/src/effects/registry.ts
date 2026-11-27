@@ -10,6 +10,7 @@ import { checklistDef } from "./hud/Checklist";
 import { terminal3DDef } from "./hud/Terminal3D";
 import { ringMetricDef } from "./hud/RingMetric";
 import { versusCardDef } from "./hud/VersusCard";
+import { tagMismatchDef } from "./hud/TagMismatch";
 import { uiCalloutDef } from "./hud/UICallout";
 import { typeShiftDef } from "./hud/TypeShift";
 import { blurTextDef } from "./hud/BlurText";
@@ -51,7 +52,7 @@ export const EFFECT_GROUPS: EffectGroup[] = [
   },
   {
     title: "对比取舍",
-    effects: [versusCardDef],
+    effects: [versusCardDef, tagMismatchDef],
   },
   {
     title: "金句观点",

@@ -7,6 +7,8 @@ const defaults = {
   "growth-curve": "rise",
   "versus-card": "impact",
   "tag-mismatch": "impact",
+  "search-miss": "click",
+  "feed-miss": "shutter",
   "focus-card": "whoosh",
   "ui-callout": "shutter",
   "terminal-3d": "type",

@@ -23,6 +23,10 @@
     "hash": "2bce8c76cd90",
     "file": "src\\effects\\hud\\EntityChips.tsx"
   },
+  "feed-miss": {
+    "hash": "4ac8017e73ce",
+    "file": "src\\effects\\hud\\FeedMiss.tsx"
+  },
   "focus-card": {
     "hash": "e1f7f4ddf78b",
     "file": "src\\effects\\hud\\FocusCard.tsx"
@@ -62,6 +66,10 @@
   "ring-metric": {
     "hash": "6f3638292a4f",
     "file": "src\\effects\\hud\\RingMetric.tsx"
+  },
+  "search-miss": {
+    "hash": "d867e1460201",
+    "file": "src\\effects\\hud\\SearchMiss.tsx"
   },
   "stat-proof": {
     "hash": "0578b9ebba86",

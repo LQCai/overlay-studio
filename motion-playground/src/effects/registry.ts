@@ -12,6 +12,8 @@ import { ringMetricDef } from "./hud/RingMetric";
 import { versusCardDef } from "./hud/VersusCard";
 import { tagMismatchDef } from "./hud/TagMismatch";
 import { uiCalloutDef } from "./hud/UICallout";
+import { searchMissDef } from "./hud/SearchMiss";
+import { feedMissDef } from "./hud/FeedMiss";
 import { typeShiftDef } from "./hud/TypeShift";
 import { blurTextDef } from "./hud/BlurText";
 import { odometerDef } from "./hud/Odometer";
@@ -64,7 +66,7 @@ export const EFFECT_GROUPS: EffectGroup[] = [
   },
   {
     title: "教程标注",
-    effects: [termCardDef, uiCalloutDef],
+    effects: [termCardDef, uiCalloutDef, searchMissDef, feedMissDef],
   },
   {
     title: "文字进场",

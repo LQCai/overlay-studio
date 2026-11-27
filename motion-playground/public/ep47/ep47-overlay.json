@@ -39,9 +39,39 @@
       }
     },
     {
+      "id": "card-3a",
+      "kind": "search-miss",
+      "start": 11.35,
+      "end": 14.2,
+      "seg": "hook",
+      "params": {
+        "position": "left",
+        "kicker": "搜索流量",
+        "query": "你的店铺主营",
+        "caption": "仍没有你的宝贝",
+        "pageMax": "99+",
+        "times": "0.08|0.28|0.4|1.5|1.75",
+        "accent": "yellow"
+      }
+    },
+    {
+      "id": "card-3b",
+      "kind": "feed-miss",
+      "start": 12.85,
+      "end": 14.35,
+      "seg": "hook",
+      "params": {
+        "position": "right",
+        "kicker": "推荐流量",
+        "product": "你的链接",
+        "caption": "瀑布流刷不到",
+        "accent": "yellow"
+      }
+    },
+    {
       "id": "card-4",
       "kind": "pin-board",
-      "start": 11.37,
+      "start": 14.2,
       "end": 15.07,
       "seg": "hook",
       "params": {

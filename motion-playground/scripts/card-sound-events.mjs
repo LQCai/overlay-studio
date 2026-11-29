@@ -9,6 +9,7 @@ const defaults = {
   "tag-mismatch": "impact",
   "search-miss": "click",
   "feed-miss": "shutter",
+  "phone-puzzled": "chime",
   "focus-card": "whoosh",
   "ui-callout": "shutter",
   "terminal-3d": "type",

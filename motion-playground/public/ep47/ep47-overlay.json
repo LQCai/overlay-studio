@@ -47,8 +47,8 @@
       "params": {
         "position": "left",
         "kicker": "搜索流量",
-        "query": "你的店铺主营",
-        "caption": "仍没有你的宝贝",
+        "query": "商品A",
+        "caption": "商品A未出现",
         "pageMax": "99+",
         "times": "0.08|0.28|0.4|1.5|1.75",
         "accent": "yellow"

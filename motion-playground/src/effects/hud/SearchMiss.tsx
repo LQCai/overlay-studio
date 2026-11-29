@@ -18,10 +18,12 @@ export interface SearchMissParams {
   position: "left" | "right";
   kicker: string;
   query: string;
+  /** 结果列表展示名，| 分隔，如 B|C|D */
+  resultItems?: string;
   caption: string;
   /** 翻页终点展示，如 99 或 99+ */
   pageMax: string;
-  /** 卡点秒:搜索栏|关键词|开始翻页|停在某页|打叉 */
+  /** 卡点秒:搜索栏|关键词|开始翻页|停在某页|强调未出现 */
   times: string;
   accent: string;
   offsetX?: number;
@@ -37,12 +39,17 @@ const ROW_H = 58;
 const VIEW_H = 168;
 const FONT = '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
 const MONO = '"SF Mono", Menlo, Consolas, monospace';
+const DEFAULT_RESULT_LABELS = "B|C|D|E|F|G|H|I|J|K|L";
 
 const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const prog = (t: number, s: number, d: number) => (d <= 0 ? 1 : clamp((t - s) / d, 0, 1));
 const outC = (p: number) => 1 - Math.pow(1 - p, 3);
 const inC = (p: number) => p * p * p;
-const inOut = (p: number) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+/** 列表滚动位移：起止慢、中段快（余弦 ease-in-out） */
+const easeScroll = (p: number) => {
+  const x = clamp(p, 0, 1);
+  return 0.5 - 0.5 * Math.cos(Math.PI * x);
+};
 const outB = (p: number) => {
   const c = 1.4;
   return 1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2);
@@ -56,14 +63,58 @@ function parseTimes(raw: string | undefined, fb: number[], sp: number) {
   return fb.map((f, i) => (p[i] ?? f) * sp);
 }
 
-function ResultRow({ ghost, faint, op }: { ghost: string; faint: string; op: number }) {
+function parseResultLabels(raw: string | undefined) {
+  const split = (raw ?? DEFAULT_RESULT_LABELS)
+    .split(/[|／/]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return split.length ? split : ["B", "C", "D"];
+}
+
+function formatResultName(label: string) {
+  if (/^商品/i.test(label)) return label;
+  return /^[A-Za-z0-9]$/.test(label) ? `商品${label.toUpperCase()}` : label;
+}
+
+function ResultRow({
+  name,
+  ghost,
+  faint,
+  ink,
+  op,
+}: {
+  name: string;
+  ghost: string;
+  faint: string;
+  ink: string;
+  op: number;
+}) {
+  const letter = name.replace(/^商品/i, "").slice(0, 1).toUpperCase() || "?";
   return (
     <div style={{ display: "flex", gap: 10, height: ROW_H - 8, marginBottom: 8, opacity: op, alignItems: "center" }}>
-      <div style={{ width: 44, height: 44, borderRadius: 8, background: ghost, flex: "none" }} />
-      <div style={{ flex: 1 }}>
-        <div style={{ height: 10, width: "76%", borderRadius: 4, background: ghost, marginBottom: 8 }} />
-        <div style={{ height: 8, width: "42%", borderRadius: 4, background: ghost, marginBottom: 6 }} />
-        <div style={{ fontSize: 10, color: faint, fontFamily: MONO }}>···</div>
+      <div
+        style={{
+          width: 44,
+          height: 44,
+          borderRadius: 8,
+          background: ghost,
+          flex: "none",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          fontFamily: MONO,
+          fontSize: 15,
+          fontWeight: 800,
+          color: faint,
+        }}
+      >
+        {letter}
+      </div>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 14, fontWeight: 700, color: ink, marginBottom: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          {name}
+        </div>
+        <div style={{ fontSize: 10, color: faint, fontFamily: MONO }}>他人店铺 · 已收录</div>
       </div>
     </div>
   );
@@ -71,7 +122,8 @@ function ResultRow({ ghost, faint, op }: { ghost: string; faint: string; op: num
 
 function SearchMiss({ params, playToken }: EffectProps<SearchMissParams>) {
   const stageG = useStageGeom();
-  const { position, kicker, query, caption, accent, times, theme, pageMax } = params;
+  const { position, kicker, query, resultItems, caption, accent, times, theme, pageMax } = params;
+  const resultLabels = parseResultLabels(resultItems);
   const extra = params as SearchMissParams & { scale?: number; __scale?: number };
   const t0 = useCardElapsed(params, playToken);
   const sp = usePlateSpeed();
@@ -105,9 +157,11 @@ function SearchMiss({ params, playToken }: EffectProps<SearchMissParams>) {
 
   const barIn = outC(prog(ts, tBar, tBar + 0.4));
   const qIn = outC(prog(ts, tQuery, tQuery + 0.45));
-  const scrollP = inOut(prog(ts, tScroll0, Math.max(tScroll0 + 0.2, tScroll1Clamped)));
+  const scrollSpan = Math.max(tScroll0 + 0.2, tScroll1Clamped) - tScroll0;
+  const scrollT = prog(ts, tScroll0, tScroll0 + scrollSpan);
+  const scrollP = ts >= tScroll1Clamped ? 1 : easeScroll(scrollT);
   const missIn = outB(prog(ts, tMiss, tMiss + 0.45));
-  const scrollLocked = ts >= tScroll1Clamped ? 1 : scrollP;
+  const scrollLocked = scrollP;
   const groupIn = outC(prog(ts, 0, 0.35)) * (fin ? 1 - prog(t, outAt, DUR) : 1);
 
   const pageCap = parseInt(String(pageMax).replace(/\D/g, ""), 10) || 99;
@@ -202,9 +256,20 @@ function SearchMiss({ params, playToken }: EffectProps<SearchMissParams>) {
               willChange: "transform",
             }}
           >
-            {Array.from({ length: rowCount }, (_, i) => (
-              <ResultRow key={i} ghost={ghost} faint={faint} op={0.55 + 0.45 * ((i + scrollP * 3) % 3) / 2} />
-            ))}
+            {Array.from({ length: rowCount }, (_, i) => {
+              const raw = resultLabels[i % resultLabels.length];
+              const name = formatResultName(raw);
+              return (
+                <ResultRow
+                  key={`${i}-${raw}`}
+                  name={name}
+                  ghost={ghost}
+                  faint={faint}
+                  ink={ink}
+                  op={0.55 + 0.45 * ((i + scrollP * 3) % 3) / 2}
+                />
+              );
+            })}
           </div>
           <div
             style={{
@@ -258,15 +323,16 @@ function MotionHint({ style, color }: { style: CSSProperties; color: string }) {
 export const searchMissDef: EffectDef<SearchMissParams> = {
   id: "search-miss",
   name: "SearchMiss",
-  description: "搜索触达失败 · 列表连翻多页(至 99+)仍找不到你的宝贝",
+  description: "搜索触达失败 · 搜商品A只见他人B/C/D连翻多页仍无己方",
   tags: ["扫过点亮", "滚动计数"],
   selfPosition: true,
   defaults: {
     theme: "dark",
     position: "left",
     kicker: "搜索",
-    query: "示例关键词",
-    caption: "你的宝贝未出现",
+    query: "商品A",
+    resultItems: DEFAULT_RESULT_LABELS,
+    caption: "商品A未出现",
     pageMax: "99+",
     times: "0.08|0.35|0.5|2.0|2.35",
     accent: "yellow",
@@ -284,10 +350,11 @@ export const searchMissDef: EffectDef<SearchMissParams> = {
       ],
     },
     { key: "kicker", label: "分区眉标", type: "text" },
-    { key: "query", label: "搜索词(示例)", type: "text" },
+    { key: "query", label: "搜索词", type: "text" },
+    { key: "resultItems", label: "结果列表名(|分隔)", type: "text" },
     { key: "caption", label: "未找到说明", type: "text" },
     { key: "pageMax", label: "翻页终点(如 99+)", type: "text" },
-    { key: "times", label: "卡点:栏|词|开始翻|翻到深页|打叉", type: "text" },
+    { key: "times", label: "卡点:栏|词|开始翻|翻到深页|强调", type: "text" },
     { key: "accent", label: "强调色", type: "select", options: ACCENT_OPTIONS },
     ...OFFSET_CONTROLS,
   ],

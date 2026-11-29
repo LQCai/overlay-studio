@@ -1,23 +1,28 @@
 import { useId } from "react";
+import type { CSSProperties } from "react";
 import type { EffectDef, EffectProps } from "../types";
 import { useCardElapsed, usePlateSpeed } from "./useTimelineTime";
 import { useStageGeom } from "../../overlay/StageContext";
 import { plateMaxWidth } from "./stageLayout";
 import {
   ACCENT_OPTIONS,
+  ACCENT_SWATCH,
   ACCENT_VAR,
   OFFSET_CONTROLS,
   OFFSET_DEFAULTS,
   offsetVars,
   THEME_OPTIONS,
 } from "./accent";
+import { clamp01, inCubic, lerp, outBack, outCubic, springAt } from "./narrative/kit";
 
 export interface PhonePuzzledParams {
   theme: "dark" | "light";
   position: "left" | "right";
-  /** 参考节拍总时长(s)，卡片更长时整段分镜等比拉开 */
-  beat?: string;
-  /** 卡点:琢磨起|起疑|形变问号|结束 */
+  /** 眉标,可空 */
+  kicker: string;
+  /** 底部说明,· 分隔;末段随问号出现并强调,可空 */
+  caption: string;
+  /** 卡点秒:琢磨|起疑|问号 */
   times: string;
   accent: string;
   offsetX?: number;
@@ -27,219 +32,136 @@ export interface PhonePuzzledParams {
   __end?: number;
 }
 
-const REF_BEAT = 3.2;
-const VB_W = 360;
-const VB_H = 520;
-const W0 = 300;
-const STROKE = 2;
-const N = 96;
+const W0 = 340;
+const W_MIN = 260;
+const PAD = 18;
+const OUT = 0.35;
+/** 问号出现后至少停这么久才退场;卡长不够时三个卡点等比前移 */
+const HOLD = 0.9;
+const CUES = [0.8, 1.7, 2.4];
+const VB_W = 304;
+const VB_H = 260;
+const FONT = '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
+const OUTLINE = "#141418";
 
-/** 问号用低饱和莫兰迪，不用荧光强调色 */
-const Q_MUTED: Record<string, string> = {
-  blue: "#7E93A6",
-  alert: "#B98B86",
-  orange: "#C0A27C",
-  yellow: "#A39A86",
-  pink: "#A39098",
+/** 人物用实色块,亮暗底共用一套 */
+const C = {
+  skin: "#F7D7C0",
+  skinShade: "#F2CDB2",
+  neck: "#E6B99B",
+  hair: "#3A2A22",
+  sweater: "#55658C",
+  sleeve: "#4A5A80",
+  eye: "#1F1D24",
+  mouth: "#7A3E33",
+  blush: "#FF8A7A",
+  phone: "#262832",
+  lens: "#363944",
+  sweat: "#A8D8FF",
+  dot: "#2A2A33",
 };
 
-type Pt = [number, number];
+/** 问号中心线;圆点另画在 (0, Q_DOT_Y) */
+const Q_D = "M-19 -20 C-19 -40 19 -42 19 -20 C19 -6 2 -4 0 8 L0 13";
+const Q_DOT_Y = 33;
+/** 问号落点(视窗坐标):气泡、效果线、问号都围着它 */
+const QX = 236;
+const QY = 52;
 
-const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+type Shape = number[];
+/** 表情关键帧:平静 → 琢磨 → 起疑 → 问号 */
+const BROW_L: Shape[] = [
+  [106, 108, 117, 103, 128, 106],
+  [106, 102, 117, 95, 128, 100],
+  [106, 103, 117, 96, 128, 101],
+  [106, 99, 117, 91, 128, 97],
+];
+const BROW_R: Shape[] = [
+  [152, 106, 163, 103, 174, 108],
+  [152, 111, 163, 109, 174, 106],
+  [152, 112, 163, 110, 174, 107],
+  [152, 103, 163, 97, 174, 101],
+];
+const MOUTH: Shape[] = [
+  [130, 151, 135, 156, 140, 156, 145, 156, 150, 151],
+  [132, 153, 137, 155, 141, 155, 145, 155, 149, 152],
+  [131, 154, 136, 153, 140, 153, 145, 152, 150, 150],
+  [128, 154, 134, 148, 140, 153, 146, 158, 152, 152],
+];
 
-/** 欠阻尼弹簧，dt 秒后趋向 1 */
-function springTo1(dt: number, f = 2.4, zeta = 0.78) {
-  if (dt <= 0) return 0;
-  const w = f * Math.PI * 2;
-  const under = 1 - zeta * zeta;
-  if (under <= 0.0001) return 1 - Math.exp(-w * dt);
-  const wd = w * Math.sqrt(under);
-  const e = Math.exp(-zeta * w * dt);
-  return 1 - e * (Math.cos(wd * dt) + ((zeta * w) / wd) * Math.sin(wd * dt));
+const f2 = (v: number) => v.toFixed(2);
+const tri = (x: number, w: number) => Math.max(0, 1 - Math.abs(x) / w);
+
+function pose(frames: Shape[], springs: number[]) {
+  let cur = frames[0];
+  springs.forEach((p, i) => {
+    cur = cur.map((v, j) => lerp(v, frames[i + 1][j], p));
+  });
+  return cur;
 }
 
-/** 形变结束后的一次微小回弹 */
-function microBounce(dt: number) {
-  if (dt <= 0) return 1;
-  return 1 + Math.exp(-dt * 7) * Math.sin(dt * 14) * 0.06;
-}
+const browD = (a: Shape) => `M${f2(a[0])} ${f2(a[1])} Q${f2(a[2])} ${f2(a[3])} ${f2(a[4])} ${f2(a[5])}`;
+const mouthD = (a: Shape) =>
+  `M${f2(a[0])} ${f2(a[1])} Q${f2(a[2])} ${f2(a[3])} ${f2(a[4])} ${f2(a[5])} Q${f2(a[6])} ${f2(a[7])} ${f2(a[8])} ${f2(a[9])}`;
 
-function parsePhaseEnds(raw: string | undefined, fb: number[]) {
-  const p = (raw ?? "")
+function parseCues(raw: unknown) {
+  const got = String(raw ?? "")
     .split(/\||\//)
     .map((s) => parseFloat(s.trim()))
     .filter(Number.isFinite);
-  return fb.map((f, i) => p[i] ?? f);
-}
-
-function dist(a: Pt, b: Pt) {
-  return Math.hypot(a[0] - b[0], a[1] - b[1]);
-}
-
-function resampleClosed(pts: Pt[], n: number): Pt[] {
-  const loop = [...pts, pts[0]];
-  const seg: number[] = [];
-  let total = 0;
-  for (let i = 0; i < loop.length - 1; i++) {
-    const d = dist(loop[i], loop[i + 1]);
-    seg.push(d);
-    total += d;
-  }
-  const out: Pt[] = [];
-  for (let i = 0; i < n; i++) {
-    let target = (i / n) * total;
-    let acc = 0;
-    for (let s = 0; s < seg.length; s++) {
-      if (acc + seg[s] >= target || s === seg.length - 1) {
-        const t = seg[s] === 0 ? 0 : (target - acc) / seg[s];
-        const a = loop[s];
-        const b = loop[s + 1];
-        out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
-        break;
-      }
-      acc += seg[s];
-    }
-  }
+  const out = CUES.map((fb, i) => Math.max(0, got[i] ?? fb));
+  for (let i = 1; i < out.length; i++) out[i] = Math.max(out[i], out[i - 1] + 0.2);
   return out;
 }
 
-function centroid(pts: Pt[]): Pt {
-  let x = 0;
-  let y = 0;
-  for (const p of pts) {
-    x += p[0];
-    y += p[1];
-  }
-  return [x / pts.length, y / pts.length];
+function splitCaption(raw: unknown) {
+  return String(raw ?? "")
+    .split(/\s*[·•|｜]\s*/)
+    .map((s) => s.trim())
+    .filter(Boolean);
 }
 
-function mapPts(pts: Pt[], fn: (p: Pt) => Pt) {
-  return pts.map(fn);
+/** 两层描边:深色粗描打底、强调色细描在上,亮暗底都立得住 */
+function QuestionGlyph({ draw, dot, color }: { draw: number; dot: number; color: string }) {
+  const off = f2(1 - draw);
+  return (
+    <>
+      <path
+        d={Q_D}
+        pathLength={1}
+        strokeDasharray="1 1"
+        strokeDashoffset={off}
+        fill="none"
+        stroke={OUTLINE}
+        strokeWidth={23}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d={Q_D}
+        pathLength={1}
+        strokeDasharray="1 1"
+        strokeDashoffset={off}
+        fill="none"
+        stroke={color}
+        strokeWidth={15}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {dot > 0 && (
+        <>
+          <circle cy={Q_DOT_Y} r={f2(12 * dot)} fill={OUTLINE} />
+          <circle cy={Q_DOT_Y} r={f2(8 * dot)} fill={color} />
+        </>
+      )}
+    </>
+  );
 }
-
-function centerPts(pts: Pt[]) {
-  const c = centroid(pts);
-  return mapPts(pts, (p) => [p[0] - c[0], p[1] - c[1]]);
-}
-
-/** 让问号轮廓的点序贴近气泡，避免形变时扭转 */
-function bestAlign(src: Pt[], dst: Pt[]) {
-  const bases = [dst, [...dst].reverse()];
-  let best = dst;
-  let bestCost = Infinity;
-  for (const base of bases) {
-    for (let shift = 0; shift < base.length; shift++) {
-      let cost = 0;
-      for (let i = 0; i < base.length; i += 2) {
-        const p = base[(i + shift) % base.length];
-        cost += (src[i][0] - p[0]) ** 2 + (src[i][1] - p[1]) ** 2;
-      }
-      if (cost < bestCost) {
-        bestCost = cost;
-        best = [...base.slice(shift), ...base.slice(0, shift)];
-      }
-    }
-  }
-  return best;
-}
-
-function roundRectPoints(w: number, h: number, r: number, n: number): Pt[] {
-  const hw = w / 2;
-  const hh = h / 2;
-  const rr = Math.min(r, hw, hh);
-  const samples: Pt[] = [];
-  const steps = 12;
-  const pushArc = (cx: number, cy: number, a0: number, a1: number) => {
-    for (let i = 0; i < steps; i++) {
-      const t = i / steps;
-      const a = a0 + (a1 - a0) * t;
-      samples.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr]);
-    }
-  };
-  const pushLine = (x0: number, y0: number, x1: number, y1: number) => {
-    for (let i = 0; i < steps; i++) {
-      const t = i / steps;
-      samples.push([x0 + (x1 - x0) * t, y0 + (y1 - y0) * t]);
-    }
-  };
-  pushLine(-hw + rr, -hh, hw - rr, -hh);
-  pushArc(hw - rr, -hh + rr, -Math.PI / 2, 0);
-  pushLine(hw, -hh + rr, hw, hh - rr);
-  pushArc(hw - rr, hh - rr, 0, Math.PI / 2);
-  pushLine(hw - rr, hh, -hw + rr, hh);
-  pushArc(-hw + rr, hh - rr, Math.PI / 2, Math.PI);
-  pushLine(-hw, hh - rr, -hw, -hh + rr);
-  pushArc(-hw + rr, -hh + rr, Math.PI, Math.PI * 1.5);
-  return resampleClosed(samples, n);
-}
-
-function polar(r: number, deg: number): Pt {
-  const a = (deg * Math.PI) / 180;
-  return [Math.cos(a) * r, -Math.sin(a) * r];
-}
-
-function arcPts(r: number, deg0: number, deg1: number, steps: number): Pt[] {
-  const pts: Pt[] = [];
-  for (let i = 0; i <= steps; i++) pts.push(polar(r, deg0 + ((deg1 - deg0) * i) / steps));
-  return pts;
-}
-
-/** 半圆端盖，从 a 扫到 b */
-function semiCap(a: Pt, b: Pt, steps: number): Pt[] {
-  const cx = (a[0] + b[0]) / 2;
-  const cy = (a[1] + b[1]) / 2;
-  const rad = Math.hypot(a[0] - cx, a[1] - cy);
-  const a0 = Math.atan2(a[1] - cy, a[0] - cx);
-  const pts: Pt[] = [];
-  for (let i = 1; i < steps; i++) {
-    const ang = a0 + Math.PI * (i / steps);
-    pts.push([cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad]);
-  }
-  return pts;
-}
-
-/** 粗线条问号：外弧 + 竖干 + 内弧，单环偶奇填充留出钩里的孔 */
-function questionOutline(): Pt[] {
-  const rO = 34;
-  const rI = 18;
-  const a0 = 200;
-  const a1 = -15;
-  const outer = arcPts(rO, a0, a1, 32);
-  const oEnd = outer[outer.length - 1];
-  const iTop = polar(rI, a1);
-  const stemO: Pt = [oEnd[0], oEnd[1] + 38];
-  const stemI: Pt = [iTop[0], iTop[1] + 38];
-  const inner = arcPts(rI, a1, a0, 32);
-  return [
-    ...outer,
-    stemO,
-    ...semiCap(stemO, stemI, 8),
-    stemI,
-    ...inner,
-    ...semiCap(inner[inner.length - 1], outer[0], 8),
-  ];
-}
-
-const BUBBLE_PTS = centerPts(roundRectPoints(118, 76, 26, N));
-const QUESTION_PTS = bestAlign(BUBBLE_PTS, centerPts(resampleClosed(questionOutline(), N)));
-
-function ptsToPath(pts: Pt[]) {
-  return `${pts.map((p, i) => `${i === 0 ? "M" : "L"}${p[0].toFixed(2)} ${p[1].toFixed(2)}`).join(" ")} Z`;
-}
-
-function lerpPts(a: Pt[], b: Pt[], t: number) {
-  return a.map((p, i) => [p[0] + (b[i][0] - p[0]) * t, p[1] + (b[i][1] - p[1]) * t] as Pt);
-}
-
-const BUBBLE_D = ptsToPath(BUBBLE_PTS);
-const QUESTION_D = ptsToPath(QUESTION_PTS);
-const Q_DOT_Y = Math.max(...QUESTION_PTS.map((p) => p[1])) + 16;
 
 function PhonePuzzled({ params, playToken }: EffectProps<PhonePuzzledParams>) {
   const stageG = useStageGeom();
-  const clipId = useId().replace(/:/g, "");
-  const { position, accent, times, theme } = params;
-  const beatSec = Math.max(1.6, parseFloat(String(params.beat ?? REF_BEAT)) || REF_BEAT);
+  const uid = useId().replace(/[^\w-]/g, "");
+  const { position, accent, theme } = params;
   const extra = params as PhonePuzzledParams & { scale?: number; __scale?: number };
   const t0 = useCardElapsed(params, playToken);
   const sp = usePlateSpeed();
@@ -247,187 +169,355 @@ function PhonePuzzled({ params, playToken }: EffectProps<PhonePuzzledParams>) {
   const t = Math.max(0, Math.min(DUR, t0));
   const ts = t * sp;
   const fin = Number.isFinite(DUR);
-  const cardLen = fin ? DUR : beatSec;
-  const timeScale = cardLen / beatSec;
-  const tt = ts / timeScale;
+  const cOut = fin ? 1 - inCubic((t - (DUR - OUT / sp)) / (OUT / sp)) : 1;
 
-  const [tThink, tDoubt, tMorph] = parsePhaseEnds(times, [0.8, 1.8, 2.6]);
-  const paper = theme === "dark" ? "#F6F3EE" : "#FFFFFF";
-  const ink = "#6A645E";
-  const hair = "#E4DED6";
-  const sage = "#E4E8E1";
-  const skin = "#FFFdfb";
-  const bubbleFill = "#F7F5F2";
-  const bubbleLine = "#D0CBC4";
-  const ripple = "#C3BEB6";
-  const qColor = Q_MUTED[accent] ?? ink;
+  const cuesRaw = parseCues(params.times);
+  const room = fin ? DUR - (OUT + HOLD) / sp : Infinity;
+  const squeeze = cuesRaw[2] > room ? Math.max(0.3, room / cuesRaw[2]) : 1;
+  const [c1, c2, c3] = cuesRaw.map((c) => c * squeeze * sp);
+
+  const acc = ACCENT_SWATCH[accent] ?? ACCENT_SWATCH.yellow;
+  const accVar = ACCENT_VAR[accent] ?? ACCENT_VAR.yellow;
+  const light = theme === "light";
+  const ink = light ? "#141418" : "#FBF7F0";
+  const faint = light ? "rgba(20,20,24,0.45)" : "rgba(255,255,255,0.42)";
+  const plate = light
+    ? "linear-gradient(160deg, rgba(255,255,255,0.96), rgba(248,246,242,0.9))"
+    : "linear-gradient(160deg, rgba(24,24,30,0.94), rgba(12,12,16,0.88))";
+  const winFill = light ? "rgba(20,20,24,0.035)" : "rgba(255,255,255,0.035)";
+  const winLine = light ? "rgba(20,20,24,0.07)" : "rgba(255,255,255,0.08)";
+  const disc = light ? "rgba(20,20,24,0.04)" : "rgba(255,255,255,0.05)";
+  const bubbleLine = light ? "rgba(20,20,24,0.12)" : "none";
 
   const sc = (Number(extra.scale) || 1) * (Number(extra.__scale) || 1);
-  const W = Math.round(Math.min(W0, Math.max(220, plateMaxWidth(stageG, position, sc, params.offsetX ?? 0))));
-  const H = Math.round((W * VB_H) / VB_W);
+  const W = Math.round(Math.min(W0, Math.max(W_MIN, plateMaxWidth(stageG, position, sc, params.offsetX ?? 0))));
+  const innerW = W - PAD * 2;
+  const innerH = Math.round((innerW * VB_H) / VB_W);
 
-  const fadeIn = clamp(springTo1(Math.min(ts, 0.4), 3, 0.9), 0, 1);
-  const storyEndReal = beatSec * timeScale;
-  const fadeOut =
-    fin && DUR > storyEndReal + 0.2 ? 1 - clamp((t - (DUR - 0.22 / sp)) / (0.22 / sp), 0, 1) : 1;
+  const groupIn = outCubic(ts / 0.4);
+  const enter = springAt(ts, 15, 8.5);
 
-  const thinkIn = clamp(springTo1(tt - tThink, 1.6, 0.9), 0, 1);
-  const doubtIn = clamp(springTo1(tt - tDoubt, 1.7, 0.88), 0, 1);
-  const ripIn = tt < tThink ? 0 : thinkIn;
-  const ripOut = tt < tDoubt ? 0 : doubtIn;
-  const ripOp = tt < tThink ? 0 : tt < tDoubt ? ripIn : ripIn * (1 - ripOut);
-  const ripRise = tt < tThink ? 0 : clamp(springTo1(tt - tThink, 0.55, 0.96), 0, 1) * 16;
+  const s1 = springAt(ts - c1, 14, 8);
+  const s2 = springAt(ts - c2, 14, 8);
+  const s3 = springAt(ts - c3, 13, 6);
+  const q = ts - c3;
 
-  const headTilt = Math.sin(tt * 0.85) * 0.45 + (tt < tThink ? 0 : thinkIn * 3.1);
-  const eyePlay = tt < tThink || tt >= tDoubt ? 0 : Math.sin((tt - tThink) * 6.2) * thinkIn * (1 - clamp(springTo1(tt - (tDoubt - 0.28), 2.4, 0.9), 0, 1));
-  const brow = tt < tDoubt ? 0 : doubtIn;
+  const tilt = Math.sin(ts * 2.2) * 0.8 - 6 * s1 + 3 * s2 + 12 * s3;
+  const gazeX = -3 * s1 + 3 * s2 + 3 * s3;
+  const gazeY = 4 - 7 * s1 + 6 * s2 - 5 * s3;
+  const idle = q > 1.2 ? (q - 1.2) % 2.8 : -1;
+  const blink = Math.max(
+    tri(ts - Math.max(0.5, c1 - 0.3), 0.09),
+    tri(ts - (c2 + 0.3), 0.09),
+    idle >= 0 ? tri(idle - 0.09, 0.09) : 0,
+  );
+  const eyeSy = (1 - 0.38 * s1 + 0.18 * s2 + 0.35 * s3) * (1 - 0.9 * blink);
+  const browL = pose(BROW_L, [s1, s2, s3]);
+  const browR = pose(BROW_R, [s1, s2, s3]);
+  const mouth = pose(MOUTH, [s1, s2, s3]);
 
-  const morphK = clamp(springTo1(tt - tMorph, 2.4, 0.78), 0, 1);
-  const morphD = ptsToPath(lerpPts(BUBBLE_PTS, QUESTION_PTS, morphK));
-  const settled = tt >= tMorph + 0.32 && morphK > 0.97;
-  const bounceDt = settled ? tt - (tMorph + 0.32) : 0;
-  const bounce = microBounce(bounceDt);
-  const qOn = settled ? 1 : 0;
+  const sw = ts - c2;
+  const sweatOp = sw <= 0 ? 0 : clamp01(sw / 0.15);
+  /** 汗滴滑到底后缩没而不是淡出:半透明浅蓝压在暗底上会变成一团灰 */
+  const sweatSc = 1 - inCubic((sw - 1.3) / 0.35);
+  const sweatY = outCubic(sw / 1.2) * 16;
 
-  const screenOp = 0.9 + 0.1 * (0.5 + 0.5 * Math.sin(tt * 4.8));
+  const scrolling = 1 - clamp01(s1);
+  const glow = 0.85 + 0.15 * Math.sin(ts * 9) * scrolling;
+  const phoneY = Math.sin(ts * 5) * 1.2 * scrolling;
+  const breath = 1 + 0.01 * Math.sin(ts * 2.6);
 
-  const mouthY = 268 - thinkIn * 3 + doubtIn * 2;
-  const mouthOpen = doubtIn;
+  const bubIn = ts < c1 ? 0 : outBack((ts - c1) / 0.36, 1.8);
+  const bubPop = clamp01(q / 0.16);
+  const bubOp = clamp01((ts - c1) / 0.12) * (1 - bubPop);
+  const bubSc = bubIn * (1 + 0.35 * bubPop);
+
+  const qDraw = outCubic(q / 0.34);
+  const qDot = q <= 0.24 ? 0 : outBack((q - 0.24) / 0.3, 2.6);
+  const qScale = 0.5 + 0.5 * outBack(q / 0.42, 2.2);
+  const settle = Math.max(0, q - 0.5);
+  const qRot = -18 * (1 - springAt(q, 15, 6)) + Math.sin(settle * 2.4) * 2.5;
+  const qBob = Math.sin(settle * 3.6) * 2.2;
+  const sat = [0.12, 0.2].map((d) => (q <= d ? 0 : outBack((q - d) / 0.36, 2.4)));
+  const satWig = Math.sin(Math.max(0, q - 0.12) * 4.2) * 6;
+  const burst = clamp01((q - 0.04) / 0.38);
+
+  const kicker = String(params.kicker ?? "").trim();
+  const segs = splitCaption(params.caption);
+  const headIn = outCubic((ts - 0.25) / 0.4);
+  const tailIn = outCubic((q - 0.12) / 0.45);
+  const accentText: CSSProperties = light
+    ? { color: ink, background: `linear-gradient(transparent 58%, ${acc}8C 58%)`, padding: "0 2px" }
+    : { color: acc };
 
   return (
     <div
       className={`hud pzld hud-anchor hud-anchor--${position} is-in`}
-      style={{ ["--hud-acc" as string]: ACCENT_VAR[accent] ?? ACCENT_VAR.yellow, ...offsetVars(params), opacity: 1 }}
+      style={{
+        ["--hud-acc" as string]: accVar,
+        ...offsetVars(params),
+        opacity: 1,
+        transformOrigin: position === "right" ? "right center" : "left center",
+      }}
     >
       <div
         data-fx-role="group"
         style={{
           width: W,
-          height: H,
-          borderRadius: 18,
-          background: paper,
-          overflow: "hidden",
-          opacity: fadeIn * fadeOut,
+          borderRadius: 16,
+          padding: `${PAD}px ${PAD}px 16px`,
+          fontFamily: FONT,
+          background: plate,
+          boxShadow: light
+            ? "0 16px 40px rgba(0,0,0,0.1), inset 0 0 0 1px rgba(0,0,0,0.05)"
+            : "0 22px 50px rgba(0,0,0,0.35), inset 0 0 0 1px rgba(255,255,255,0.08)",
+          opacity: groupIn * cOut,
+          transform: `translateY(${f2(10 * (1 - groupIn) + 6 * (1 - cOut))}px)`,
         }}
       >
-        <svg width={W} height={H} viewBox={`0 0 ${VB_W} ${VB_H}`} style={{ display: "block" }} aria-hidden>
-          <rect width={VB_W} height={VB_H} fill={paper} />
+        {kicker && (
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              fontSize: 12,
+              fontWeight: 700,
+              lineHeight: 1,
+              letterSpacing: "0.2em",
+              color: light ? "rgba(20,20,24,0.62)" : acc,
+              marginBottom: 12,
+            }}
+          >
+            <span
+              style={{
+                width: 7,
+                height: 7,
+                borderRadius: "50%",
+                flex: "none",
+                background: acc,
+                boxShadow: light ? "0 0 0 1px rgba(0,0,0,0.15)" : undefined,
+              }}
+            />
+            {kicker}
+          </div>
+        )}
 
-          {/* 图层1：身体（不动） */}
-          <g data-fx-role="character" fill="none" stroke={ink} strokeWidth={STROKE} strokeLinecap="round" strokeLinejoin="round">
-            <path d="M86 372 C98 332 132 314 168 314 C204 314 238 332 252 372 L240 508 L98 508 Z" fill={sage} />
-            <path d="M146 292 L148 326 Q168 336 188 326 L190 292" fill={skin} />
-            <path d="M104 384 C112 412 122 430 134 422" />
-            <path d="M232 384 C224 412 214 430 202 422" />
-          </g>
+        <svg
+          width={innerW}
+          height={innerH}
+          viewBox={`0 0 ${VB_W} ${VB_H}`}
+          style={{ display: "block", overflow: "visible" }}
+          aria-hidden
+        >
+          <defs>
+            <clipPath id={`${uid}-win`}>
+              <rect width={VB_W} height={VB_H} rx={14} />
+            </clipPath>
+            <radialGradient id={`${uid}-glow`}>
+              <stop offset="0" stopColor="#d6ecff" stopOpacity={0.6} />
+              <stop offset="1" stopColor="#d6ecff" stopOpacity={0} />
+            </radialGradient>
+          </defs>
+          <rect width={VB_W} height={VB_H} rx={14} fill={winFill} stroke={winLine} />
 
-          {/* 图层2：手机，只闪屏幕 */}
-          <g data-fx-role="phone" transform="translate(130 328)">
-            <rect width="76" height="126" rx="14" fill={paper} stroke={ink} strokeWidth={STROKE} />
-            <rect x="28" y="8" width="20" height="4" rx="2" fill={bubbleLine} />
-            <g opacity={screenOp}>
-              <rect x="8" y="18" width="60" height="94" rx="7" fill="#E8E3DB" />
-              <rect x="14" y="28" width="34" height="5" rx="2" fill="#FFFdfb" />
-              <rect x="14" y="40" width="46" height="4" rx="2" fill="#FFFdfb" opacity={0.7} />
-              <rect x="14" y="50" width="26" height="4" rx="2" fill="#FFFdfb" opacity={0.55} />
-              <rect x="14" y="64" width="46" height="28" rx="4" fill="#FFFdfb" opacity={0.45} />
+          <g clipPath={`url(#${uid}-win)`}>
+            <circle cx={140} cy={124} r={96} fill={disc} />
+            <g transform={`translate(0 ${f2(40 * (1 - enter))})`}>
+              <g transform={`translate(140 262) scale(1 ${f2(breath)}) translate(-140 -262)`}>
+                <path
+                  d="M54 262 L57 228 C60 201 94 188 140 188 C186 188 220 201 223 228 L226 262 Z"
+                  fill={C.sweater}
+                />
+                <path
+                  d="M122 189 Q140 204 158 189"
+                  fill="none"
+                  stroke="rgba(0,0,0,0.2)"
+                  strokeWidth={3}
+                  strokeLinecap="round"
+                />
+              </g>
+              <rect x={127} y={156} width={26} height={36} rx={10} fill={C.neck} />
+
+              <g transform={`rotate(${f2(tilt)} 140 172)`}>
+                <circle cx={86} cy={124} r={10} fill={C.skinShade} />
+                <circle cx={194} cy={124} r={10} fill={C.skinShade} />
+                <circle cx={140} cy={118} r={56} fill={C.skin} />
+                <path
+                  d="M84 124 C78 80 106 54 142 54 C181 54 205 82 197 122 C193 104 185 94 172 86 C158 96 126 98 100 94 C93 102 88 112 84 124 Z"
+                  fill={C.hair}
+                />
+                <path
+                  d="M112 66 Q128 59 148 60"
+                  fill="none"
+                  stroke="rgba(255,255,255,0.18)"
+                  strokeWidth={4}
+                  strokeLinecap="round"
+                />
+                <path d={browD(browL)} fill="none" stroke={C.hair} strokeWidth={5} strokeLinecap="round" />
+                <path d={browD(browR)} fill="none" stroke={C.hair} strokeWidth={5} strokeLinecap="round" />
+                {[118, 162].map((x) => (
+                  <g key={x} transform={`translate(${f2(x + gazeX)} ${f2(128 + gazeY)}) scale(1 ${f2(eyeSy)})`}>
+                    <ellipse rx={5.6} ry={6.6} fill={C.eye} />
+                    <circle cx={1.8} cy={-2.2} r={1.7} fill="#fff" />
+                  </g>
+                ))}
+                <ellipse cx={104} cy={145} rx={9} ry={6} fill={C.blush} opacity={0.32} />
+                <ellipse cx={176} cy={145} rx={9} ry={6} fill={C.blush} opacity={0.32} />
+                <path
+                  d={mouthD(mouth)}
+                  fill="none"
+                  stroke={C.mouth}
+                  strokeWidth={3.6}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                {sweatOp > 0 && sweatSc > 0 && (
+                  <g transform={`translate(82 ${f2(80 + sweatY)}) scale(${f2(sweatSc)})`} opacity={f2(sweatOp)}>
+                    <path
+                      d="M0 -9 C3.5 -3.5 6.5 0 6.5 3.5 A6.5 6.5 0 0 1 -6.5 3.5 C-6.5 0 -3.5 -3.5 0 -9 Z"
+                      fill={C.sweat}
+                    />
+                    <circle cx={-2} cy={2.5} r={1.6} fill="#fff" opacity={0.85} />
+                  </g>
+                )}
+              </g>
+
+              <ellipse
+                cx={140}
+                cy={184}
+                rx={34}
+                ry={10}
+                fill={`url(#${uid}-glow)`}
+                opacity={f2((light ? 0.3 : 0.55) * glow)}
+              />
+              <path
+                d="M72 230 C80 246 98 246 112 236"
+                fill="none"
+                stroke={C.sleeve}
+                strokeWidth={24}
+                strokeLinecap="round"
+              />
+              <path
+                d="M208 230 C200 246 182 246 168 236"
+                fill="none"
+                stroke={C.sleeve}
+                strokeWidth={24}
+                strokeLinecap="round"
+              />
+              <g transform={`translate(0 ${f2(phoneY)})`}>
+                <rect x={116} y={190} width={48} height={76} rx={10} fill={C.phone} />
+                <rect
+                  x={116.5}
+                  y={190.5}
+                  width={47}
+                  height={75}
+                  rx={9.5}
+                  fill="none"
+                  stroke="rgba(255,255,255,0.12)"
+                />
+                <rect x={123} y={197} width={15} height={19} rx={5} fill={C.lens} />
+                <circle cx={130.5} cy={202.5} r={2.8} fill="#121318" />
+                <circle cx={130.5} cy={210.5} r={2.8} fill="#121318" />
+                <rect x={119} y={189} width={42} height={2} rx={1} fill="#dbeeff" opacity={f2(0.8 * glow)} />
+              </g>
+              <rect x={101} y={216} width={26} height={32} rx={12} fill={C.skinShade} />
+              <rect x={153} y={216} width={26} height={32} rx={12} fill={C.skinShade} />
             </g>
           </g>
 
-          {/* 手指搭在手机边缘，属于人物，压在手机之上 */}
-          <g data-fx-role="character" fill={skin} stroke={ink} strokeWidth={STROKE} strokeLinejoin="round">
-            <rect x="116" y="352" width="16" height="30" rx="8" />
-            <rect x="114" y="382" width="16" height="26" rx="8" />
-            <rect x="204" y="348" width="16" height="32" rx="8" />
-            <rect x="206" y="380" width="16" height="24" rx="8" />
-          </g>
-
-          {/* 图层1：头，只做极缓侧倾 */}
-          <g data-fx-role="character" transform={`rotate(${headTilt.toFixed(3)} 168 300)`}>
-            <ellipse cx="168" cy="228" rx="54" ry="60" fill={skin} stroke={ink} strokeWidth={STROKE} />
-            <path d="M118 228 Q108 242 120 256" fill="none" stroke={ink} strokeWidth={STROKE} strokeLinecap="round" />
-            <path
-              d="M120 210 C118 164 168 148 214 176 C220 188 214 212 206 224 C190 196 142 192 126 218 Z"
-              fill={hair}
-              stroke={ink}
-              strokeWidth={STROKE}
-              strokeLinejoin="round"
-            />
-            <path
-              d={`M132 208 Q146 ${202 - brow * 2} ${156 + brow} ${214 + brow * 5}`}
-              fill="none"
-              stroke={ink}
-              strokeWidth={STROKE}
-              strokeLinecap="round"
-            />
-            <path
-              d={`M${180 - brow} ${214 + brow * 5} Q190 ${202 - brow * 2} 206 208`}
-              fill="none"
-              stroke={ink}
-              strokeWidth={STROKE}
-              strokeLinecap="round"
-            />
-            <ellipse cx="148" cy="234" rx="6.5" ry="8" fill={paper} stroke={ink} strokeWidth={STROKE} />
-            <ellipse cx="188" cy="236" rx="6.5" ry="8" fill={paper} stroke={ink} strokeWidth={STROKE} />
-            <circle cx={149 + eyePlay * 1.4} cy={238} r="2.15" fill={ink} />
-            <circle cx={189 + eyePlay * 1.4} cy={240} r="2.15" fill={ink} />
-            <path d="M166 246 L164 258" fill="none" stroke={ink} strokeWidth={STROKE} strokeLinecap="round" />
-            <path
-              d={`M150 266 Q168 ${mouthY} 186 266`}
-              fill="none"
-              stroke={ink}
-              strokeWidth={STROKE}
-              strokeLinecap="round"
-              opacity={1 - mouthOpen * 0.85}
-            />
-            <ellipse
-              cx="168"
-              cy="268"
-              rx={5 + mouthOpen * 2}
-              ry={2.2 + mouthOpen * 2.4}
-              fill={ink}
-              opacity={mouthOpen}
-            />
-          </g>
-
-          {/* 气泡原点：头顶偏右 */}
-          <g transform="translate(262 104)">
-            <defs>
-              <clipPath id={clipId}>
-                <path d={BUBBLE_D} />
-              </clipPath>
-            </defs>
-
-            {/* 图层4：泡内波纹 */}
-            <g
-              data-fx-role="bubble-ripples"
-              clipPath={`url(#${clipId})`}
-              opacity={ripOp}
-              transform={`translate(0 ${(-ripRise).toFixed(2)})`}
-              fill="none"
-              stroke={ripple}
-              strokeWidth={STROKE}
-              strokeLinecap="round"
-            >
-              <path d="M-42 -8 C-22 -18 -4 0 16 -10 C30 -16 42 -4 50 2" />
-              <path d="M-46 8 C-20 -2 4 16 28 6 C40 2 48 12 54 16" opacity={0.8} />
-              <path d="M-32 22 C-10 12 14 28 36 16" opacity={0.55} />
+          {bubOp > 0 && (
+            <g opacity={f2(bubOp)}>
+              <circle cx={192} cy={74} r={f2(3.5 * bubIn)} fill="#fff" stroke={bubbleLine} />
+              <circle cx={204} cy={63} r={f2(5.5 * bubIn)} fill="#fff" stroke={bubbleLine} />
+              <g transform={`translate(${QX} ${QY - 10}) scale(${f2(bubSc)})`}>
+                <rect x={-33} y={-18} width={66} height={36} rx={18} fill="#fff" stroke={bubbleLine} />
+                {[-16, 0, 16].map((x, i) => (
+                  <circle
+                    key={x}
+                    cx={x}
+                    cy={f2(-4 * Math.max(0, Math.sin(ts * 9 - i * 0.9)))}
+                    r={4.2}
+                    fill={C.dot}
+                  />
+                ))}
+              </g>
             </g>
+          )}
 
-            {/* 图层3：思考泡路径形变为问号 */}
-            <g data-fx-role="bubble-shell" opacity={1 - qOn}>
-              <path d={morphD} fill={bubbleFill} stroke={bubbleLine} strokeWidth={STROKE} strokeLinejoin="round" fillRule="evenodd" />
-              <circle cx="-34" cy="46" r="7" fill={bubbleFill} stroke={bubbleLine} strokeWidth={STROKE} opacity={1 - morphK} />
-              <circle cx="-46" cy="58" r="4" fill={bubbleFill} stroke={bubbleLine} strokeWidth={STROKE} opacity={1 - morphK} />
-            </g>
-
-            {/* 图层5：问号，形变结束后回弹 */}
-            <g data-fx-role="question" opacity={qOn} transform={`scale(${bounce.toFixed(4)})`}>
-              <path d={QUESTION_D} fill={paper} stroke={qColor} strokeWidth={STROKE} strokeLinejoin="round" fillRule="evenodd" />
-              <circle cx="2" cy={Q_DOT_Y} r="5" fill="none" stroke={qColor} strokeWidth={STROKE + 0.5} />
-            </g>
-          </g>
+          {q > 0 && (
+            <>
+              {burst < 1 &&
+                q > 0.04 &&
+                [40, 5, -30].map((deg) => {
+                  const a = (deg * Math.PI) / 180;
+                  const r0 = 50 + 14 * burst;
+                  const r1 = r0 + 12 * (1 - burst);
+                  return (
+                    <line
+                      key={deg}
+                      x1={f2(QX + Math.cos(a) * r0)}
+                      y1={f2(QY - Math.sin(a) * r0)}
+                      x2={f2(QX + Math.cos(a) * r1)}
+                      y2={f2(QY - Math.sin(a) * r1)}
+                      stroke={acc}
+                      strokeWidth={4.5}
+                      strokeLinecap="round"
+                      opacity={f2(1 - burst)}
+                    />
+                  );
+                })}
+              {sat[0] > 0 && (
+                <g transform={`translate(196 24) rotate(${f2(-14 - satWig)}) scale(${f2(0.36 * sat[0])})`} opacity={0.8}>
+                  <QuestionGlyph draw={1} dot={1} color={acc} />
+                </g>
+              )}
+              {sat[1] > 0 && (
+                <g transform={`translate(282 108) rotate(${f2(16 + satWig)}) scale(${f2(0.34 * sat[1])})`} opacity={0.8}>
+                  <QuestionGlyph draw={1} dot={1} color={acc} />
+                </g>
+              )}
+              <g transform={`translate(${QX} ${f2(QY + 8 + qBob)}) rotate(${f2(qRot)}) scale(${f2(qScale)})`}>
+                <QuestionGlyph draw={qDraw} dot={qDot} color={acc} />
+              </g>
+            </>
+          )}
         </svg>
+
+        {segs.length > 0 && (
+          <div
+            style={{
+              marginTop: 12,
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "baseline",
+              fontSize: 16,
+              fontWeight: 700,
+              lineHeight: 1.35,
+              color: ink,
+            }}
+          >
+            {segs.map((seg, i) => {
+              const last = i === segs.length - 1;
+              const p = last ? tailIn : headIn;
+              const sepP = i === segs.length - 2 ? tailIn : 1;
+              return (
+                <span
+                  key={i}
+                  style={{
+                    display: "inline-block",
+                    opacity: p,
+                    transform: `translateY(${f2(6 * (1 - p))}px)`,
+                    filter: last && p < 0.99 ? `blur(${f2(5 * (1 - p))}px)` : undefined,
+                  }}
+                >
+                  <span style={last ? accentText : undefined}>{seg}</span>
+                  {!last && <span style={{ color: faint, margin: "0 6px", opacity: sepP }}>·</span>}
+                </span>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -436,14 +526,15 @@ function PhonePuzzled({ params, playToken }: EffectProps<PhonePuzzledParams>) {
 export const phonePuzzledDef: EffectDef<PhonePuzzledParams> = {
   id: "phone-puzzled",
   name: "PhonePuzzled",
-  description: "轻漫线稿 · 看手机→空泡起波纹→渐疑→泡形变成问号并轻弹",
-  tags: ["人物锚定", "矢量分镜"],
+  description: "看手机渐疑 · 扁平人物低头看手机→···琢磨→冒汗起疑→粗问号描出弹跳",
+  tags: ["生长描画"],
   selfPosition: true,
   defaults: {
-    theme: "light",
+    theme: "dark",
     position: "left",
-    beat: "3.2",
-    times: "0.8|1.8|2.6|3.2",
+    kicker: "想不通",
+    caption: "看了半天 · 为什么？",
+    times: "0.8|1.7|2.4",
     accent: "yellow",
     ...OFFSET_DEFAULTS,
   },
@@ -458,8 +549,9 @@ export const phonePuzzledDef: EffectDef<PhonePuzzledParams> = {
         { label: "右侧", value: "right" },
       ],
     },
-    { key: "beat", label: "参考节拍时长(s)", type: "text" },
-    { key: "times", label: "卡点:琢磨|起疑|形变|结束", type: "text" },
+    { key: "kicker", label: "眉标(可空)", type: "text" },
+    { key: "caption", label: "底部说明(· 分隔,末段随问号出现,可空)", type: "text" },
+    { key: "times", label: "卡点秒:琢磨|起疑|问号", type: "text" },
     { key: "accent", label: "问号强调色", type: "select", options: ACCENT_OPTIONS },
     ...OFFSET_CONTROLS,
   ],

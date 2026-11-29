@@ -43,6 +43,10 @@
     "hash": "c32549c9352b",
     "file": "src\\effects\\hud\\Odometer.tsx"
   },
+  "phone-puzzled": {
+    "hash": "77db169df486",
+    "file": "src\\effects\\hud\\PhonePuzzled.tsx"
+  },
   "pin-board": {
     "hash": "a0a83bc8caaf",
     "file": "src\\effects\\hud\\PinBoard.tsx"

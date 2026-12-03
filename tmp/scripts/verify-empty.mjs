@@ -1,0 +1,25 @@
+import { createRequire } from "node:module";
+const require = createRequire(new URL("../../motion-playground/package.json", import.meta.url));
+const puppeteer = require("puppeteer");
+const browser = await puppeteer.launch({ headless: true, args: ["--no-sandbox"] });
+const page = await browser.newPage();
+const errors = [];
+page.on("pageerror", (e) => errors.push(e.message));
+await page.setRequestInterception(true);
+page.on("request", (req) => {
+  const u = req.url();
+  if (u.includes("LICENSE.txt")) req.respond({ status: 200, contentType: "text/plain", body: "" });
+  else if (u.includes("/api/projects?")) req.respond({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, projects: [], active: null }) });
+  else if (u.endsWith("/api/projects")) req.respond({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true, projects: [], active: null }) });
+  else req.continue();
+});
+await page.goto("http://localhost:5177", { waitUntil: "networkidle2" });
+await page.waitForSelector(".studio-home", { timeout: 12000 });
+const text = await page.evaluate(() => document.querySelector(".home-empty")?.textContent || "");
+const hasForm = (await page.$("#home-project-name")) !== null;
+await page.screenshot({ path: "C:/tmp/overlay-studio/tmp/captures/verify-empty-home.png" });
+console.log("空工程首页:", text.includes("还没有工程") ? "显示空状态" : "空状态缺失");
+console.log("新建入口:", hasForm ? "存在" : "缺失");
+console.log("ERRORS:", errors.length ? errors.join("\n") : "无");
+await browser.close();
+process.exit(errors.length ? 1 : 0);

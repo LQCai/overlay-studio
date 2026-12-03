@@ -1064,6 +1064,21 @@ input[type="range"]::-moz-range-thumb {
   font-style: normal;
   color: var(--accent);
 }
+.tb-home {
+  margin-inline-start: 0.35rem;
+  padding: 0.2rem 0.55rem;
+  border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--panel) 80%, transparent);
+  color: inherit;
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tb-home:hover {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
 .tb-project {
   margin-inline-start: 0.35rem;
   padding: 0.2rem 0.55rem;

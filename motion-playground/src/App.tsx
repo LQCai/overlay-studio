@@ -12,6 +12,7 @@ import {
   listProjects,
   loadAutosaveDoc,
   resolveStartupProject,
+  revealProjectFolder,
   type WorkspaceMeta,
 } from './overlay/workspace';
 import {useDiskAutosave} from './overlay/useDiskAutosave';
@@ -21,6 +22,9 @@ import './project-editor.css';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { EFFECTS } from "./effects/registry";
 import { Sidebar } from "./components/Sidebar";
+import { StudioHome } from "./components/StudioHome";
+import { ProjectWizard } from "./components/ProjectWizard";
+import { ProjectProgress } from "./components/ProjectProgress";
 import { Canvas } from "./components/Canvas";
 import { ParamsPanel } from "./components/ParamsPanel";
 import { TimelineBar } from "./components/TimelineBar";
@@ -52,6 +56,8 @@ import "./effects/hud/hud.css";
 import "./effects/hud/narrative/index.css";
 import "./App.css";
 
+type StudioScreen = "home" | "wizard" | "studio";
+
 /** 新卡默认多长:整段演示类的卡要 15 秒才够看完一轮,其余 5 秒。
     右栏那颗「加到 x:xx,时长 n 秒」按钮和真正的插入逻辑共用这一个数,
     避免文案说 5 秒、插进去却是别的。 */
@@ -65,6 +71,10 @@ const ImportProjectDialog = lazy(() => import('./components/ProjectDialog').then
 const ProjectSwitcher = lazy(() => import('./components/ProjectSwitcher').then(m => ({ default: m.ProjectSwitcher })));
 
 export default function App() {
+  // 页面外壳:首页 / 新建向导 / 编辑台。hooks 始终挂载,切页不碰工程数据。
+  const [screen, setScreen] = useState<StudioScreen>("home");
+  const screenRef = useRef(screen);
+  screenRef.current = screen;
   // 明牌双模式:编辑台(视频+时间轴,像剪映)/ 效果库(挑卡调样式)
   const [tab, setTab] = useState<StudioTab>("edit");
   const [selectedId, setSelectedId] = useState(EFFECTS[0].id);
@@ -170,7 +180,6 @@ export default function App() {
   // 「学一下」是这套工具里唯一一个用户发现不了的能力 —— 不主动说,它就等于不存在。
   // 每次导出都会落一份 review-log(初选 vs 终选),但用户不说那三个字就没人去读。
   // 第 1 次和第 3 次导出各提醒一次:第 1 次让他知道有这回事,第 3 次他已经攒够改动了。
-  const WELCOME_KEY = "overlayStudioWelcomed";
   const LEARN_TIP_KEY = "overlayStudioLearnTipCount";
   const maybeShowLearnTip = () => {
     let n = 1;
@@ -247,31 +256,8 @@ export default function App() {
     }
   }, [form, palette]);
 
-  // 首次挂载:恢复上次的编排 + 字幕稿 + 视频
-  // 首次打开引导:什么都没有的新用户,先把 60 秒示例端到面前。
-  // 空画布 + 一排陌生按钮是最劝退的第一屏;示例一载入,时间轴/画布/参数面板一眼就懂。
-  // 只在「没有任何存档」时提一次(WELCOME_KEY 记一次性标记,和「学一下」提示同一套做法)。
-  const loadDemoRef = useRef<() => void>(() => {});
-  useEffect(() => {
-    // 标记要等真正弹过再写:StrictMode 下 effect 会挂载两次,先写标记的话,
-    // 第一次写完、第二次看到标记退出,而第一次的定时器又被 cleanup 清掉 —— 谁都弹不出来
-    const t = setTimeout(() => {
-      try {
-        if (currentProjectId.current || localStorage.getItem(AUTOSAVE_KEY) || localStorage.getItem(WELCOME_KEY)) return;
-        localStorage.setItem(WELCOME_KEY, "1");
-      } catch {
-        return; // 隐私模式:不打扰
-      }
-      if (
-        window.confirm(
-          "👋 第一次来?\n\n先载入一套 60 秒的示例编排吧 —— 按空格播放,点画布上的卡片改参数,\n时间轴、拖拽、导出都能直接上手试。\n\n(顶栏「🎬 示例」随时能再载入;取消则从空白开始)",
-        )
-      )
-        loadDemoRef.current();
-    }, 600);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // 首次挂载:恢复上次的编排 + 字幕稿 + 视频。
+  // 新用户的「试试示例」引导挪到首页卡片上,启动不再弹确认框。
 
   // 心跳:每 10 秒探一次后台(切到别的标签页时不探,省得白费请求)。
   // 回到这个标签页立刻补探一次 —— 「昨天的页面被浏览器恢复了、服务其实没起」
@@ -372,6 +358,35 @@ export default function App() {
     await refreshProjectList();
   };
 
+  /** 从首页新建:先按原来的流程建好工程目录,再进四步向导。 */
+  const openWizard = async (name: string) => {
+    await openBlankProject(name);
+    setProgressStep(0);
+    setWizardProgressExpanded(true);
+    setScreen("wizard");
+  };
+
+  /** 回首页只切外壳,不重置工程、不让自动保存中断。 */
+  const goHome = async () => {
+    setPlaying(false);
+    setExportDialog(false);
+    setSwitcherOpen(false);
+    setScreen("home");
+    await refreshProjectList();
+  };
+
+  const openFromHome = async (projectId: string, path?: string) => {
+    await switchProject(projectId, path);
+    setScreen("studio");
+  };
+
+  const handleDemoFromHome = async () => {
+    await openBlankProject("内置示例");
+    await handleLoadDemo();
+  };
+
+  const handleWizardImportJson = (file: File | null) => importOverlayFile(file, true);
+
   const switchProject = async (projectId: string, path?: string) => {
     if (overlay?.projectId === projectId && path && path === workspacePath) return;
     if (overlay?.projectId === projectId && !path) return;
@@ -422,8 +437,10 @@ export default function App() {
           const created = await ensureProject(blob?.projectId, blob?.projectName || '未命名工程');
           await applyWorkspace(created.meta.projectId, created.dir, false);
           restoreStored(legacyRaw);
+          setScreen("studio");
         } else if (resolved) {
           await applyWorkspace(resolved.projectId, resolved.path, true);
+          setScreen("studio");
         } else if (legacyRaw) {
           const legacy = JSON.parse(legacyRaw);
           const blob = legacy?.overlay ?? legacy;
@@ -437,9 +454,9 @@ export default function App() {
             await applyWorkspace(created.meta.projectId, created.dir, false);
             restoreStored(legacyRaw);
           }
-        } else {
-          await openBlankProject('未命名工程');
+          setScreen("studio");
         }
+        // 真的没有工程就留在首页,不再自作主张建一个「未命名工程」。
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
         setRestoreWarning('工程工作区初始化失败：' + msg);
@@ -623,6 +640,7 @@ export default function App() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
+      if (screenRef.current !== "studio") return;
       if (e.isComposing || el.closest("dialog[open]")) return;
       if ((e.metaKey || e.ctrlKey) && e.code === "KeyS" && currentProjectId.current) {
         e.preventDefault();
@@ -673,7 +691,7 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [undo, redo]);
 
-  const handleImportJson = async (file: File | null) => {
+  const importOverlayFile = async (file: File | null, wizard = false) => {
     if (!file) return;
     const request = ++projectEpoch.current;
     try {
@@ -689,10 +707,17 @@ export default function App() {
       const result = parseOverlay(raw);
       if (!result.doc) throw Error(result.error);
       result.doc.projectName ||= file.name.replace(/(?:\.overlay)?\.json$|\.overlaypack$/i,'');
-      if (overlay || srt?.length || videoUrl) setPendingImport(result);
-      else applyImported(result,false);
+      if (wizard && overlay?.projectId) {
+        // 向导里导入的是「当前工程的编排」,不能被 JSON 自带的 id 拐到别的工程目录。
+        result.doc.projectId = overlay.projectId;
+        result.doc.projectName = overlay.projectName || result.doc.projectName;
+      }
+      // 向导里保留已导入的字幕和视频;编辑台仍走原来的确认框。
+      if (!wizard && (overlay || srt?.length || videoUrl)) setPendingImport(result);
+      else applyImported(result, wizard);
     } catch(e) { alert('打开工程失败：' + String(e)); }
   };
+  const handleImportJson = (file: File | null) => importOverlayFile(file, false);
   const applyImported = (result: ReturnType<typeof parseOverlay>, keepMedia: boolean) => {
     const {doc,dropped} = result;
     if (!doc) return;
@@ -786,7 +811,8 @@ export default function App() {
       projectEpoch.current++;
       setVideoUrl(null); setVideoDur(0);
       setVideoScale(1); setFxScale(1); setAnimSpeed(1);
-      setOverlay({...doc,projectId:crypto.randomUUID(),projectName:'内置示例'});
+      // 沿用当前工程 id:示例只是替换编排内容,不该把自动存档写到另一个 id 的目录里。
+      setOverlay({...doc,projectId:overlay?.projectId ?? crypto.randomUUID(),projectName:'内置示例'});
       originRef.current = structuredClone(doc);
       setSelCardId(doc.cards[0]?.id ?? null);
       setTab("edit");
@@ -880,8 +906,6 @@ export default function App() {
     setSelCardId(null);
     seek(0);
   };
-
-  loadDemoRef.current = handleLoadDemo;
 
   // 当前时间点应显示的卡片(编辑台)
   // 提前 0.05s 挂载:进场动画要等 2 帧才触发,提前量让"可见的出现"正卡在 start 上
@@ -1175,6 +1199,7 @@ export default function App() {
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
+        if (screen !== "studio") return;
         const f = e.dataTransfer.files?.[0];
         if (!f) {
           alert("❌ 没有读到文件——请从「访达」把文件本体拖进来(从应用里直接拖可能拖不出文件)。");
@@ -1192,6 +1217,49 @@ export default function App() {
       }}
     >
       <ProjectFonts assets={overlay?.fontAssets}/>
+      {!online && (
+        <div className="offline-bar">
+          ⚠️ 本地服务已停止 —— 这个页面还开着,但导入、上传、导出都不会成功。
+          回到启动时那个终端窗口,重新运行 <code>npm run dev</code>(或再双击一次启动器),然后刷新本页。
+        </div>
+      )}
+      {screen === "home" && (
+        <StudioHome
+          projects={projectList}
+          activeId={overlay?.projectId}
+          ready={ready}
+          onCreate={(name) => void openWizard(name)}
+          onOpen={(id, path) => void openFromHome(id, path)}
+          onReveal={(id, path) => void revealProjectFolder(id, path)}
+          onDemo={() => void handleDemoFromHome()}
+        />
+      )}
+      {screen === "wizard" && (
+        <ProjectWizard
+          projectName={overlay?.projectName || "未命名工程"}
+          srtCount={srt?.length ?? 0}
+          cardCount={overlay?.cards.length ?? 0}
+          hasVideo={videoUrl !== null}
+          exported={wizardExported}
+          step={progressStep}
+          onStep={setProgressStep}
+          progressExpanded={wizardProgressExpanded}
+          onToggleProgress={() => setWizardProgressExpanded((v) => !v)}
+          busy={videoBusy || handoff.busy}
+          aiNote={handoff.note}
+          aiReady={handoff.aiReady}
+          onImportSrt={handleImportSrt}
+          onImportJson={handleWizardImportJson}
+          onSyncAi={() => { void handoff.sync(); }}
+          onPullAi={() => { void handoff.pull(); }}
+          onVideo={handleVideo}
+          onExport={() => { setWizardExported(false); handleExport(); }}
+          onFinish={() => setScreen("studio")}
+          onHome={() => void goHome()}
+        />
+      )}
+      {screen === "studio" && (
+      <>
       <Suspense fallback={null}>
       {saveOpen && documentToSave && <ProjectDialog directory={savesDir || workspacePath} name={overlay?.projectName || '未命名工程'}
         onClose={()=>setSaveOpen(false)} onSave={async(kind,name,dir)=>{
@@ -1221,17 +1289,12 @@ export default function App() {
         <button onClick={()=>{const raw=localStorage.getItem(autosaveStorageKey(overlay?.projectId)); if(raw){const url=URL.createObjectURL(new Blob([raw]));
           const a=document.createElement('a');a.href=url;a.download='工程恢复副本.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}}}>下载原存档</button>
         <button onClick={()=>setRestoreWarning('')}>继续编辑</button></div>}
-      {!online && (
-        <div className="offline-bar">
-          ⚠️ 本地服务已停止 —— 这个页面还开着,但导入、上传、导出都不会成功。
-          回到启动时那个终端窗口,重新运行 <code>npm run dev</code>(或再双击一次启动器),然后刷新本页。
-        </div>
-      )}
       <TopBar
         tab={tab}
         onTab={setTab}
         projectName={overlay?.projectName || '未命名工程'}
         onOpenProjects={() => { void refreshProjectList().finally(() => setSwitcherOpen(true)); }}
+        onHome={() => void goHome()}
         onSaveProject={()=>setSaveOpen(true)}
         saveStatus={saveStatus}
         ratio={overlay?.ratio ?? "h"}
@@ -1311,6 +1374,13 @@ export default function App() {
         onToggleGuides={() => setShowGuides((v) => !v)}
         showPerson={showPerson}
         onTogglePerson={() => setShowPerson((v) => !v)}
+      />
+      <ProjectProgress
+        variant="studio"
+        done={progressDone}
+        current={progressStep}
+        expanded={studioProgressExpanded}
+        onToggle={toggleStudioProgress}
       />
       <div className="app-body">
       <Sidebar
@@ -1442,6 +1512,8 @@ export default function App() {
           onLocate={handleLintLocate}
           onIgnore={handleLintIgnore}
         />
+      )}
+      </>
       )}
     </div>
   );

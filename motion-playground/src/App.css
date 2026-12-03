@@ -2340,6 +2340,29 @@ input[type="range"]::-moz-range-thumb {
   display: flex; flex-direction: column; gap: 10px;
   text-align: left;
 }
+/* 「⋯」：低频工程操作统一收口，避免顶栏和左栏重复排一长串按钮。 */
+.tb-btn.tb-more {
+  min-width: 32px;
+  padding: 0 10px;
+  font-size: 16px;
+  line-height: 1;
+}
+.tb-more.is-on { background: var(--fill-subtle); color: var(--ink); }
+.tb-more-pop {
+  position: fixed; z-index: 200;
+  width: 224px; padding: 6px;
+  background: var(--bg-elev);
+  border: 1px solid var(--hairline); border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+  display: flex; flex-direction: column; gap: 2px;
+}
+.tb-more-pop button {
+  font: inherit; font-size: 12px; text-align: left;
+  padding: 8px 10px; border: 0; border-radius: 6px;
+  background: none; color: var(--ink-muted); cursor: pointer;
+}
+.tb-more-pop button:hover:not(:disabled) { background: var(--fill-subtle); color: var(--ink); }
+.tb-more-pop button:disabled { opacity: 0.4; cursor: not-allowed; }
 .tb-prefs-kicker {
   font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase;
   color: var(--ink-muted); opacity: 0.75;

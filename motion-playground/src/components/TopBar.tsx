@@ -75,6 +75,7 @@ interface TopBarProps {
   onSaveProject: () => void;
   projectName: string;
   onOpenProjects: () => void;
+  onHome: () => void;
   saveStatus: string;
   ratio: "h" | "v" | "4:3";
   onRatio:(ratio:"h" | "v" | "4:3")=>void;
@@ -154,6 +155,35 @@ function usePrefsPopover() {
    下次量还是同一份坐标,不会藏一格→变宽→又该显示→抖起来。
    DOM 顺序 Time→Cards→Density→Peak→Sel 正好是重要性顺序,溢出从右边掉,
    丢的就是最不重要的那格。 */
+/* 低频动作收进「⋯」：它们原本横排在顶栏里，挤掉读数还常和左栏重复。
+   面板 portal 到 body，避免被顶栏 overflow / backdrop-filter 裁掉。 */
+function useActionMenu() {
+  const [open, setOpen] = useState(false);
+  const btnRef = useRef<HTMLButtonElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ top: number; left: number }>({ top: 52, left: 0 });
+  const toggle = () => {
+    const r = btnRef.current?.getBoundingClientRect();
+    if (r) setPos({ top: Math.round(r.bottom + 6), left: Math.round(Math.max(8, r.right - 232)) });
+    setOpen((v) => !v);
+  };
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (!btnRef.current?.contains(t) && !popRef.current?.contains(t)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  return { open, setOpen, btnRef, popRef, pos, toggle };
+}
+
 function useMeterFit() {
   const meterRef = useRef<HTMLDivElement>(null);
   // 不给依赖数组:每次重渲染都重量一遍(格子会随卡片/选中动态增减)
@@ -206,7 +236,7 @@ export function TopBar({
   onToggleMute,
   onPlayPause,
   onReset,
-  onSaveProject, projectName, onOpenProjects, saveStatus, ratio, onRatio, onImportJson,
+  onSaveProject, projectName, onOpenProjects, onHome, saveStatus, ratio, onRatio, onImportJson,
   onLoadDemo,
   effectName,
   onReplay,
@@ -235,6 +265,7 @@ export function TopBar({
   onTogglePerson,
 }: TopBarProps) {
   const { prefsOpen, prefsRef, popRef, btnRef, openPrefs, pos } = usePrefsPopover();
+  const actionMenu = useActionMenu();
   const meterRef = useMeterFit();
   // 当前风格的原配配色 —— 只用来在下拉里打个「原配」标记,换不换由 App 决定
   const mate = FORMS.find((f) => f.id === form)?.mate ?? "";
@@ -245,6 +276,15 @@ export function TopBar({
       <div className="tb-brand">
         OVERLAY<em>/</em>STUDIO
         <span className="tb-ver" title={VERSION_TITLE}>{VERSION_LABEL}</span>
+        <button
+          type="button"
+          className="tb-home"
+          onClick={onHome}
+          aria-label="返回首页"
+          title="返回首页，查看本地工程列表"
+        >
+          ⌂
+        </button>
         <button type="button" className="tb-project" onClick={onOpenProjects} title="切换本地工程">
           {projectName}
         </button>
@@ -483,9 +523,6 @@ export function TopBar({
             <button className="tb-btn" onClick={onToggleMute} title="视频声音">
               {muted ? "静音" : "声音"}
             </button>
-            <button className="tb-btn" onClick={() => jsonRef.current?.click()}>
-              打开工程
-            </button>
           </>
         ) : (
           <>
@@ -499,20 +536,32 @@ export function TopBar({
         <select className="tb-btn" aria-label="画幅" value={ratio} onChange={e=>onRatio(e.target.value as typeof ratio)}>
           <option value="h">16:9 横版</option><option value="v">9:16 竖版</option><option value="4:3">4:3 横版</option>
         </select>
-        <button className="tb-btn" disabled={!hasDoc} onClick={onSaveProject}>保存工程</button>
-        <button className="tb-btn" onClick={onLoadDemo} title="载入内置演示编排,不需要自己的视频">
-          🎬 示例
-        </button>
-        <button
-          className="tb-btn"
-          disabled={videoBusy}
-          onClick={() => videoRef.current?.click()}
-        >
-          {videoBusy ? "⏳ 上传中…" : hasVideo ? "换视频" : "导入视频"}
-        </button>
         <button className="tb-btn tb-btn--primary" onClick={onExport} disabled={exporting}>
           {exporting ? "导出中…" : tab === "edit" ? "导出透明 MOV" : "导出单卡"}
         </button>
+        <button
+          ref={actionMenu.btnRef}
+          className={`tb-btn tb-more ${actionMenu.open ? "is-on" : ""}`}
+          onClick={actionMenu.toggle}
+          title="更多工程操作"
+          aria-expanded={actionMenu.open}
+        >
+          ⋯
+        </button>
+        {actionMenu.open &&
+          createPortal(
+            <div className="tb-more-pop" ref={actionMenu.popRef} style={{ top: actionMenu.pos.top, left: actionMenu.pos.left }}>
+              <button onClick={() => { onHome(); actionMenu.setOpen(false); }}>⌂ 返回首页</button>
+              <button onClick={() => { onOpenProjects(); actionMenu.setOpen(false); }}>▦ 切换本地工程</button>
+              <button onClick={() => { jsonRef.current?.click(); actionMenu.setOpen(false); }}>📂 打开工程文件</button>
+              <button disabled={!hasDoc} onClick={() => { onSaveProject(); actionMenu.setOpen(false); }}>💾 保存工程</button>
+              <button disabled={videoBusy} onClick={() => { videoRef.current?.click(); actionMenu.setOpen(false); }}>
+                {videoBusy ? "⏳ 视频上传中…" : hasVideo ? "🎬 换视频" : "🎬 导入视频"}
+              </button>
+              <button onClick={() => { onLoadDemo(); actionMenu.setOpen(false); }}>🎬 载入示例</button>
+            </div>,
+            document.body,
+          )}
       </div>
 
       <input

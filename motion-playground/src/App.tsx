@@ -34,6 +34,7 @@ import {
 import { parseOverlay, type OverlayCard, type OverlayDoc } from "./overlay/types";
 import { StageProvider } from "./overlay/StageContext";
 import { parseSrt, type SrtLine } from "./overlay/srt";
+import { firstIncompleteStep } from "./overlay/progress";
 import { lintOverlay, mergeLintConfig, type LintConfig, type LintIssue } from "./overlay/lint";
 import { uploadErrText } from "./uploadErr";
 import lintDefaults from "../lint-rules.default.json";
@@ -95,6 +96,7 @@ export default function App() {
   // 导出透明动效层
   const [exporting, setExporting] = useState(false);
   const [exportDialog, setExportDialog] = useState(false);
+  const [wizardExported, setWizardExported] = useState(false);
 
   // ---- 编辑台:时间轴 ----
   const [overlay, setOverlay] = useState<OverlayDoc | null>(null);
@@ -112,6 +114,45 @@ export default function App() {
 
   // ---- 字幕稿(SRT):点句跳转 / 标记覆盖情况 ----
   const [srt, setSrt] = useState<SrtLine[] | null>(null);
+
+  // ---- 四步进度：向导和编辑台共用同一份状态 ----
+  const [progressStep, setProgressStep] = useState(0);
+  const [wizardProgressExpanded, setWizardProgressExpanded] = useState(true);
+  const [studioProgressExpanded, setStudioProgressExpanded] = useState(() => {
+    try {
+      return localStorage.getItem("overlayStudioProgressExpanded") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const progressDone = useMemo(
+    () => [
+      (srt?.length ?? 0) > 0,
+      (overlay?.cards.length ?? 0) > 0,
+      videoUrl !== null,
+      wizardExported,
+    ],
+    [srt, overlay?.cards.length, videoUrl, wizardExported],
+  );
+  const progressDoneRef = useRef(progressDone);
+  progressDoneRef.current = progressDone;
+  const progressProjectRef = useRef<string | null>(null);
+  useEffect(() => {
+    const id = overlay?.projectId ?? null;
+    if (progressProjectRef.current === id) return;
+    progressProjectRef.current = id;
+    // 打开已有工程时落在第一个未完成项；新建工程自然落在第 1 步。
+    setProgressStep(firstIncompleteStep(progressDoneRef.current));
+  }, [overlay?.projectId]);
+  const toggleStudioProgress = () => {
+    setStudioProgressExpanded((v) => {
+      const next = !v;
+      try {
+        localStorage.setItem("overlayStudioProgressExpanded", next ? "1" : "0");
+      } catch { /* 隐私模式：只在本页生效 */ }
+      return next;
+    });
+  };
 
   // ---- 自动保存:编排随手存进浏览器,下次打开自动恢复 ----
   const [ready,setReady] = useState(false);
@@ -315,6 +356,7 @@ export default function App() {
   const openBlankProject = async (name: string) => {
     const doc = newProject();
     doc.projectName = name;
+    setWizardExported(false);
     const created = await ensureProject(doc.projectId, name);
     projectEpoch.current++;
     pushHistory(true);
@@ -354,6 +396,7 @@ export default function App() {
     setVideoDur(0);
     setSelCardId(null);
     setPendingImport(null);
+    setWizardExported(false);
   camClearedRef.current = false;
     await applyWorkspace(projectId, resolvedPath, true);
     setRestoreWarning('');
@@ -1034,6 +1077,7 @@ export default function App() {
     setExportDialog(true);
   };
   const recordTimelineExport = () => {
+    setWizardExported(true);
     void fetch("/api/review-log",{method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({savedAt:new Date().toISOString(),origin:originRef.current,final:overlay})}).catch(()=>{});
     maybeShowLearnTip();

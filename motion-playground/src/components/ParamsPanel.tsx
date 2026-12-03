@@ -444,11 +444,8 @@ export function ParamsPanel({
           <span className="pp-kicker">单卡参数 · Card</span>
         </div>
         <div className="pp-empty">
-          在<b>时间轴色块</b>或<b>左栏卡片列表</b>里
-          <br />
-          点选一张卡,这里就能调它的
-          <br />
-          内容 / 节奏 / 样式 / 落位。
+          <p>在<b>时间轴色块</b>或<b>左栏卡片列表</b>里点选一张卡</p>
+          <p>这里就能调它的内容 / 节奏 / 样式 / 落位。</p>
         </div>
       </aside>
     );

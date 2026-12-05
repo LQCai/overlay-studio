@@ -25,6 +25,8 @@ import { statProofDef } from "./hud/StatProof";
 import { growthCurveDef } from "./hud/GrowthCurve";
 import { entityChipsDef } from "./hud/EntityChips";
 import { pinBoardDef } from "./hud/PinBoard";
+import { flowLineDef } from "./hud/FlowLine";
+import { bubbleZeroDef } from "./hud/BubbleZero";
 import { growthBarsDef } from "./hud/narrative/GrowthBars";
 import { donutSplitDef } from "./hud/narrative/DonutSplit";
 import { waterfallBridgeDef } from "./hud/narrative/WaterfallBridge";
@@ -42,7 +44,7 @@ export const EFFECT_GROUPS: EffectGroup[] = [
   {
     /* 全程在场的层:一张卡从 0 拉到视频结尾,让画面没有一帧"没人管" */
     title: "常驻层",
-    effects: [chapterBarDef, pinBoardDef, captionTrackDef],
+    effects: [chapterBarDef, pinBoardDef, flowLineDef, captionTrackDef],
   },
   {
     /* 证据实证:观点用真素材/真数字背书,语义可视化的核心 */
@@ -51,7 +53,7 @@ export const EFFECT_GROUPS: EffectGroup[] = [
   },
   {
     title: "数据指标",
-    effects: [ringMetricDef, odometerDef, rankBarsDef, growthCurveDef, growthBarsDef, donutSplitDef, waterfallBridgeDef, radarProfileDef, waffleFillDef],
+    effects: [ringMetricDef, odometerDef, bubbleZeroDef, rankBarsDef, growthCurveDef, growthBarsDef, donutSplitDef, waterfallBridgeDef, radarProfileDef, waffleFillDef],
   },
   {
     title: "对比取舍",

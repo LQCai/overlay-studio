@@ -61,6 +61,14 @@ function remember(key: string, value: string) {
     /* Session values still apply. */
   }
 }
+/** 快速 PNG 在部分 Chromium 版本或偏重片子上会把渲染页打崩（Target closed）。 */
+function isFastPngExportFailure(error?: string) {
+  return !!error && /快速帧截图|fastPng:\s*false/i.test(error);
+}
+function jobForRetry(job: Job, prev: Result): Job {
+  if (!isFastPngExportFailure(prev.error) || !job.fastPng) return job;
+  return { ...job, requestId: crypto.randomUUID(), fastPng: false };
+}
 async function request<T>(route: string, body?: unknown): Promise<T> {
   const r = await fetch(
     "/api/" + route,
@@ -411,14 +419,27 @@ export function VideoExport(props: Props) {
               打开输出文件夹
             </button>
           )}
+          {!result.ok && isFastPngExportFailure(result.error) && (
+            <span>已检测到「加快帧截图」导致崩溃；点重试将自动关闭该选项。</span>
+          )}
           {!result.ok && (
             <button
               onClick={() => {
-                if (lastJob.current) void run(lastJob.current);
-                else props.onConfigure();
+                if (lastJob.current) {
+                  const job = jobForRetry(lastJob.current, result);
+                  if (job.fastPng !== lastJob.current.fastPng) {
+                    setFastPng(false);
+                    lastJob.current = job;
+                  }
+                  void run(job);
+                } else props.onConfigure();
               }}
             >
-              {lastJob.current ? "重试导出" : "选择导出设置"}
+              {lastJob.current
+                ? isFastPngExportFailure(result.error) && lastJob.current.fastPng
+                  ? "关闭加快截图并重试"
+                  : "重试导出"
+                : "选择导出设置"}
             </button>
           )}
           <button

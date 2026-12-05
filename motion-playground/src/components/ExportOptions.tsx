@@ -77,7 +77,9 @@ export function ExportOptions({ includeWebm, onIncludeWebm, compatibilityMode, o
           </span>
           <span className="export-option-description" id={fastDescription}>
             尝试缩短截图耗时，效果因工程和电脑而异。
-            <span className="export-option-cost">可能增加临时磁盘占用；空间不足或出现异常时可关闭。</span>
+            <span className="export-option-cost">
+              长片或大量 HUD/口播窗时可能触发渲染器崩溃；空间不足或出现异常时请关闭。
+            </span>
           </span>
         </span>
       </label>

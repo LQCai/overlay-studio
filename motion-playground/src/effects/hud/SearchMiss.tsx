@@ -1,340 +1,216 @@
-import type { CSSProperties } from "react";
+import { useId } from "react";
 import type { EffectDef, EffectProps } from "../types";
-import { useCardElapsed, usePlateSpeed } from "./useTimelineTime";
-import { useStageGeom } from "../../overlay/StageContext";
-import { plateMaxWidth } from "./stageLayout";
+import type { PzBaseParams } from "./puzzledKit";
+import { ACCENT_OPTIONS, OFFSET_CONTROLS, OFFSET_DEFAULTS, THEME_OPTIONS } from "./accent";
 import {
-  ACCENT_OPTIONS,
-  ACCENT_VAR,
-  ACCENT_SWATCH,
-  OFFSET_CONTROLS,
-  OFFSET_DEFAULTS,
-  offsetVars,
-  THEME_OPTIONS,
-} from "./accent";
+  Burst,
+  PzPlate,
+  PZC,
+  XGlyph,
+  capSegs,
+  f1,
+  parseCues,
+  usePzClock,
+  pzProg,
+  clamp01,
+  outBack,
+  outCubic,
+  springAt,
+} from "./puzzledKit";
 
-export interface SearchMissParams {
-  theme: "dark" | "light";
-  position: "left" | "right";
-  kicker: string;
+/*
+ * 搜索触达失败 · PhonePuzzled 族。
+ *
+ * 旧版是一张「真实感」的结果列表:列表滚到第 99+ 页,底部一条虚线框写「商品A未出现」。
+ * 问题是「没出现」这件事要靠读文字才知道,画面本身只是列表在滚。
+ *
+ * 这版把它画成一张插画:左边一部手机,搜索栏里是搜索词,结果一条条往下滚;
+ * 右边一直空着一个虚线位置,写着你的商品 —— 它始终没被填上。翻到 99+ 页时,
+ * 页码角标转黄,空位上落一枚双层描边的 ✕。观众看到的是「那个位置一直是空的」。
+ */
+
+export interface SearchMissParams extends PzBaseParams {
+  /** 搜索词 */
   query: string;
-  /** 结果列表展示名，| 分隔，如 B|C|D */
-  resultItems?: string;
-  caption: string;
-  /** 翻页终点展示，如 99 或 99+ */
+  /** 你的商品名(虚线空位上的字) */
+  mine: string;
+  /** 翻页终点,如 99+ */
   pageMax: string;
-  /** 卡点秒:搜索栏|关键词|开始翻页|停在某页|强调未出现 */
+  /** 卡点秒:搜索栏|输入词|开始翻|翻到深页|强调 */
   times: string;
-  accent: string;
-  offsetX?: number;
-  offsetY?: number;
-  __t?: number;
-  __start?: number;
-  __end?: number;
 }
 
-const W0 = 400;
-const OUT = 0.35;
-const ROW_H = 58;
-const VIEW_H = 168;
-const FONT = '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
-const MONO = '"SF Mono", Menlo, Consolas, monospace';
-const DEFAULT_RESULT_LABELS = "B|C|D|E|F|G|H|I|J|K|L";
+const VB_W = 364;
+const VB_H = 250;
+const W0 = 480;
+const CUES = [0.08, 0.4, 1.0, 3.2, 3.8];
 
-const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
-const prog = (t: number, s: number, d: number) => (d <= 0 ? 1 : clamp((t - s) / d, 0, 1));
-const outC = (p: number) => 1 - Math.pow(1 - p, 3);
-const inC = (p: number) => p * p * p;
-/** 列表滚动位移：起止慢、中段快（余弦 ease-in-out） */
+/** 列表:一屏 5 条,共 12 条,行距 34 */
+const ROWS = 12;
+const VIS = 5;
+const PITCH = 34;
+const ROW_Y0 = 70;
+
 const easeScroll = (p: number) => {
-  const x = clamp(p, 0, 1);
+  const x = clamp01(p);
   return 0.5 - 0.5 * Math.cos(Math.PI * x);
 };
-const outB = (p: number) => {
-  const c = 1.4;
-  return 1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2);
-};
-
-function parseTimes(raw: string | undefined, fb: number[], sp: number) {
-  const p = (raw ?? "")
-    .split(/\||\//)
-    .map((s) => parseFloat(s.trim()))
-    .filter(Number.isFinite);
-  return fb.map((f, i) => (p[i] ?? f) * sp);
-}
-
-function parseResultLabels(raw: string | undefined) {
-  const split = (raw ?? DEFAULT_RESULT_LABELS)
-    .split(/[|／/]/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-  return split.length ? split : ["B", "C", "D"];
-}
-
-function formatResultName(label: string) {
-  if (/^商品/i.test(label)) return label;
-  return /^[A-Za-z0-9]$/.test(label) ? `商品${label.toUpperCase()}` : label;
-}
-
-function ResultRow({
-  name,
-  ghost,
-  faint,
-  ink,
-  op,
-}: {
-  name: string;
-  ghost: string;
-  faint: string;
-  ink: string;
-  op: number;
-}) {
-  const letter = name.replace(/^商品/i, "").slice(0, 1).toUpperCase() || "?";
-  return (
-    <div style={{ display: "flex", gap: 10, height: ROW_H - 8, marginBottom: 8, opacity: op, alignItems: "center" }}>
-      <div
-        style={{
-          width: 44,
-          height: 44,
-          borderRadius: 8,
-          background: ghost,
-          flex: "none",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          fontFamily: MONO,
-          fontSize: 15,
-          fontWeight: 800,
-          color: faint,
-        }}
-      >
-        {letter}
-      </div>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 14, fontWeight: 700, color: ink, marginBottom: 4, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-          {name}
-        </div>
-        <div style={{ fontSize: 10, color: faint, fontFamily: MONO }}>他人店铺 · 已收录</div>
-      </div>
-    </div>
-  );
-}
 
 function SearchMiss({ params, playToken }: EffectProps<SearchMissParams>) {
-  const stageG = useStageGeom();
-  const { position, kicker, query, resultItems, caption, accent, times, theme, pageMax } = params;
-  const resultLabels = parseResultLabels(resultItems);
-  const extra = params as SearchMissParams & { scale?: number; __scale?: number };
-  const t0 = useCardElapsed(params, playToken);
-  const sp = usePlateSpeed();
-  const DUR = typeof extra.__end === "number" ? Math.max(0, extra.__end - (extra.__start ?? 0)) : Infinity;
-  const t = Math.max(0, Math.min(DUR, t0));
-  const ts = t * sp;
-  const fin = Number.isFinite(DUR);
-  const outAt = fin ? DUR - OUT / sp : Infinity;
-  const cOut = 1 - inC(prog(t, outAt, DUR));
+  const uid = useId().replace(/[^\w-]/g, "");
+  const { ts, sp, cOut } = usePzClock(params, playToken);
+  const [cBar, cQuery, cScroll0, cScroll1, cMiss] = parseCues(params.times, CUES, sp);
+  const acc = "#ffe600";
 
-  const cardLen = fin ? DUR : 4;
-  const [tBar, tQuery, tScroll0, tScroll1, tMiss] = parseTimes(
-    times,
-    [0.08, 0.35, 0.5, Math.max(1.6, cardLen * 0.72), Math.max(2.0, cardLen * 0.88)],
-    sp,
-  );
-  const tScroll1Clamped = Math.min(tScroll1, fin ? DUR - 0.25 / sp : tScroll1);
+  const groupIn = outCubic(ts / 0.4);
+  const barIn = outCubic(pzProg(ts, cBar, 0.4));
+  const qP = pzProg(ts, cQuery, 0.5);
+  const query = String(params.query ?? "");
+  const typed = query.slice(0, Math.ceil(query.length * qP));
+  const scrollP = ts >= cScroll1 ? 1 : easeScroll(pzProg(ts, cScroll0, Math.max(0.2, cScroll1 - cScroll0)));
+  const scrollY = scrollP * (ROWS - VIS) * PITCH;
+  const deep = scrollP >= 0.98;
+  const xT = ts - cMiss;
 
-  const acc = ACCENT_SWATCH[accent] ?? ACCENT_SWATCH.yellow;
-  const accVar = ACCENT_VAR[accent] ?? ACCENT_VAR.yellow;
-  const light = theme === "light";
-  const ink = light ? "#141418" : "#FBF7F0";
-  const faint = light ? "rgba(20,20,24,0.45)" : "rgba(255,255,255,0.42)";
-  const plate = light
-    ? "linear-gradient(160deg, rgba(255,255,255,0.96), rgba(248,246,242,0.9))"
-    : "linear-gradient(160deg, rgba(24,24,30,0.94), rgba(12,12,16,0.88))";
-  const ghost = light ? "rgba(20,20,24,0.08)" : "rgba(255,255,255,0.07)";
+  const pageCap = parseInt(String(params.pageMax ?? "99").replace(/\D/g, ""), 10) || 99;
+  const pageLabel = deep
+    ? String(params.pageMax ?? "99+")
+    : String(Math.max(1, Math.round(1 + scrollP * (pageCap - 1))));
 
-  const sc = (Number(extra.scale) || 1) * (Number(extra.__scale) || 1);
-  const W = Math.round(Math.min(W0, Math.max(300, plateMaxWidth(stageG, position, sc, params.offsetX ?? 0))));
-
-  const barIn = outC(prog(ts, tBar, tBar + 0.4));
-  const qIn = outC(prog(ts, tQuery, tQuery + 0.45));
-  const scrollSpan = Math.max(tScroll0 + 0.2, tScroll1Clamped) - tScroll0;
-  const scrollT = prog(ts, tScroll0, tScroll0 + scrollSpan);
-  const scrollP = ts >= tScroll1Clamped ? 1 : easeScroll(scrollT);
-  const missIn = outB(prog(ts, tMiss, tMiss + 0.45));
-  const scrollLocked = scrollP;
-  const groupIn = outC(prog(ts, 0, 0.35)) * (fin ? 1 - prog(t, outAt, DUR) : 1);
-
-  const pageCap = parseInt(String(pageMax).replace(/\D/g, ""), 10) || 99;
-  const pageLabel =
-    scrollLocked >= 0.92 ? (String(pageMax).includes("+") ? pageMax : `${pageMax}+`) : String(Math.max(1, Math.round(1 + scrollLocked * (pageCap - 1))));
-
-  const rowCount = 12;
-  const trackH = rowCount * ROW_H;
-  const scrollY = scrollLocked * Math.max(0, trackH - VIEW_H + ROW_H);
+  const segs = capSegs(params.caption, ts, outCubic(pzProg(ts, 0.25, 0.4)), [cMiss, cScroll1]);
 
   return (
-    <div
-      className={`hud smx hud-anchor hud-anchor--${position} is-in`}
-      style={{ ["--hud-acc" as string]: accVar, ...offsetVars(params), opacity: 1 }}
+    <PzPlate
+      params={params}
+      W0={W0}
+      W_MIN={300}
+      vbW={VB_W}
+      vbH={VB_H}
+      op={groupIn * cOut}
+      ty={10 * (1 - groupIn) + 6 * (1 - cOut)}
+      segs={segs}
     >
-      <div
-        data-fx-role="group"
-        style={{
-          width: W,
-          borderRadius: 16,
-          padding: "18px 20px 16px",
-          fontFamily: FONT,
-          background: plate,
-          boxShadow: light ? "0 16px 40px rgba(0,0,0,0.1)" : "0 22px 50px rgba(0,0,0,0.35)",
-          opacity: groupIn * cOut,
-        }}
-      >
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10, opacity: barIn }}>
-          <svg width={40} height={40} viewBox="0 0 46 46">
-            <rect x={4} y={4} width={38} height={38} rx={10} fill={`${acc}20`} stroke={faint} />
-            <circle cx={21} cy={21} r={8} fill="none" stroke={ink} strokeWidth={2} />
-            <path d="M26 26l7 7" stroke={ink} strokeWidth={2.2} strokeLinecap="round" />
-          </svg>
-          <div
-            style={{
-              fontFamily: MONO,
-              fontSize: 12,
-              fontWeight: 700,
-              color: scrollLocked > 0.15 ? acc : faint,
-              padding: "6px 10px",
-              borderRadius: 8,
-              border: `1px solid ${scrollLocked > 0.5 ? acc : faint}`,
-              background: scrollLocked > 0.5 ? `${acc}18` : "transparent",
-              minWidth: 72,
-              textAlign: "center",
-            }}
-          >
-            第 {pageLabel} 页
-          </div>
-        </div>
-        <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.2em", color: acc, marginBottom: 10, opacity: barIn }}>
-          {kicker}
-        </div>
+      <defs>
+        <clipPath id={`${uid}-list`}>
+          <rect x={46} y={64} width={116} height={158} rx={10} />
+        </clipPath>
+      </defs>
 
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 8,
-            padding: "10px 12px",
-            borderRadius: 12,
-            background: light ? "rgba(0,0,0,0.04)" : "rgba(255,255,255,0.08)",
-            border: `1px solid ${faint}`,
-            opacity: barIn,
-            marginBottom: 12,
-          }}
-        >
-          <svg width={18} height={18} viewBox="0 0 18 18">
-            <circle cx={8} cy={8} r={5.5} fill="none" stroke={ink} strokeWidth={1.6} />
-            <path d="M12 12l4 4" stroke={ink} strokeWidth={1.6} strokeLinecap="round" />
-          </svg>
-          <span style={{ flex: 1, fontSize: 15, fontWeight: 600, color: ink, opacity: qIn }}>
-            {query}
-          </span>
-        </div>
+      {/* 手机:界面特写,正面朝观众 */}
+      <g transform={`translate(0 ${f1(12 * (1 - barIn))})`} opacity={barIn}>
+        <rect x={36} y={12} width={136} height={226} rx={20} fill={PZC.phone} />
+        <rect x={36.5} y={12.5} width={135} height={225} rx={19.5} fill="none" stroke="rgba(255,255,255,0.12)" />
+        <rect x={44} y={24} width={120} height={202} rx={13} fill="#17181E" />
+        <rect x={52} y={34} width={104} height={24} rx={12} fill="rgba(255,255,255,0.1)" />
+        <circle cx={66} cy={46} r={5} fill="none" stroke="#FBF7F0" strokeWidth={1.6} />
+        <path d="M70 50 l4 4" stroke="#FBF7F0" strokeWidth={1.6} strokeLinecap="round" />
+        <text x={78} y={50} fontSize={11} fontWeight={700} fill="#FBF7F0">
+          {typed}
+        </text>
+        <g clipPath={`url(#${uid}-list)`}>
+          {Array.from({ length: ROWS }, (_, i) => (
+            <g key={i} transform={`translate(56 ${f1(ROW_Y0 + i * PITCH - scrollY)})`}>
+              <rect width={22} height={22} rx={6} fill="rgba(255,255,255,0.13)" />
+              <rect x={30} y={3} width={i % 2 ? 52 : 60} height={5} rx={2.5} fill="rgba(255,255,255,0.3)" />
+              <rect x={30} y={13} width={i % 3 ? 34 : 40} height={5} rx={2.5} fill="rgba(255,255,255,0.16)" />
+            </g>
+          ))}
+        </g>
+      </g>
 
-        <div
-          style={{
-            position: "relative",
-            height: VIEW_H,
-            overflow: "hidden",
-            borderRadius: 12,
-            border: `1px solid ${faint}`,
-            background: light ? "rgba(0,0,0,0.02)" : "rgba(255,255,255,0.04)",
-            marginBottom: 10,
-          }}
-        >
-          <div
-            style={{
-              padding: "8px 10px",
-              transform: `translateY(${(-scrollY).toFixed(2)}px)`,
-              willChange: "transform",
-            }}
-          >
-            {Array.from({ length: rowCount }, (_, i) => {
-              const raw = resultLabels[i % resultLabels.length];
-              const name = formatResultName(raw);
-              return (
-                <ResultRow
-                  key={`${i}-${raw}`}
-                  name={name}
-                  ghost={ghost}
-                  faint={faint}
-                  ink={ink}
-                  op={0.55 + 0.45 * ((i + scrollP * 3) % 3) / 2}
-                />
-              );
-            })}
-          </div>
-          <div
-            style={{
-              pointerEvents: "none",
-              position: "absolute",
-              inset: 0,
-              background: light
-                ? "linear-gradient(180deg, rgba(255,255,255,0.85) 0%, transparent 18%, transparent 72%, rgba(255,255,255,0.92) 100%)"
-                : "linear-gradient(180deg, rgba(12,12,16,0.9) 0%, transparent 16%, transparent 74%, rgba(12,12,16,0.95) 100%)",
-            }}
+      {/* 翻页方向提示:只在滚的时候出现 */}
+      {scrollP > 0.02 && scrollP < 0.99 && (
+        <g opacity={0.55}>
+          <path d="M150 74 v96" stroke="#FBF7F0" strokeWidth={2} strokeDasharray="4 7" strokeLinecap="round" />
+          <path
+            d="M145 164 l5 9 l5 -9"
+            stroke="#FBF7F0"
+            strokeWidth={2}
+            fill="none"
+            strokeLinecap="round"
+            strokeLinejoin="round"
           />
-          {scrollLocked > 0.08 && (
-            <MotionHint color={faint} style={{ left: W - 56, opacity: 0.25 + scrollLocked * 0.45 }} />
-          )}
-        </div>
+        </g>
+      )}
 
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 8,
-            padding: "10px 12px",
-            borderRadius: 10,
-            border: `2px dashed ${acc}`,
-            background: `${acc}12`,
-            opacity: (scrollLocked > 0.85 ? 0.35 + 0.65 * missIn : missIn * 0.3) * cOut,
-            transform: `scale(${(0.94 + 0.06 * missIn).toFixed(3)})`,
-          }}
+      {/* 你的商品:一个一直空着的位置 */}
+      <g transform="translate(206 92)" opacity={barIn}>
+        <rect
+          width={132}
+          height={100}
+          rx={14}
+          fill="none"
+          stroke="rgba(255,255,255,0.3)"
+          strokeWidth={1.8}
+          strokeDasharray="6 6"
+        />
+        <path
+          d="M54 30 L78 30 L74 66 L58 66 Z"
+          fill="none"
+          stroke="rgba(255,255,255,0.28)"
+          strokeWidth={1.8}
+          strokeDasharray="4 4"
+        />
+        <text x={66} y={86} textAnchor="middle" fontSize={11.5} fontWeight={700} fill="rgba(255,255,255,0.45)">
+          {params.mine}
+        </text>
+      </g>
+
+      {/* 页码角标:翻到深页才转强调色 */}
+      <g transform="translate(262 22)" opacity={barIn}>
+        <rect
+          width={76}
+          height={26}
+          rx={8}
+          fill={deep ? `${acc}1F` : "none"}
+          stroke={deep ? acc : "rgba(255,255,255,0.35)"}
+          strokeWidth={deep ? 1.6 : 1}
+        />
+        <text
+          x={38}
+          y={17.5}
+          textAnchor="middle"
+          fontSize={12}
+          fontWeight={800}
+          fill={deep ? acc : "rgba(255,255,255,0.55)"}
         >
-          <span style={{ fontSize: 20, fontWeight: 800, color: acc }}>✕</span>
-          <span style={{ fontSize: 13, fontWeight: 700, color: ink }}>
-            {scrollLocked > 0.85 ? `翻至第 ${pageLabel} 页 · ${caption}` : caption}
-          </span>
-        </div>
-      </div>
-    </div>
-  );
-}
+          {deep ? `${pageLabel} 页` : `第 ${pageLabel} 页`}
+        </text>
+      </g>
 
-/** 滚动提示箭头（纯 SVG 小组件） */
-function MotionHint({ style, color }: { style: CSSProperties; color: string }) {
-  return (
-    <svg width={20} height={VIEW_H} style={{ position: "absolute", top: 0, color, ...style }} aria-hidden>
-      <path d="M10 24v90" stroke="currentColor" strokeWidth={2} strokeDasharray="4 6" strokeLinecap="round" />
-      <path d="M10 118l-5-8M10 118l5-8" stroke="currentColor" strokeWidth={2} strokeLinecap="round" fill="none" />
-    </svg>
+      {/* 高潮:翻到 99+ 页仍无己方 → 空位上落双层描边 ✕ */}
+      {xT > 0 && (
+        <>
+          <Burst x={272} y={132} p={clamp01((xT - 0.04) / 0.38)} color={acc} />
+          <XGlyph
+            x={272}
+            y={132 + Math.sin(Math.max(0, xT - 0.5) * 3.6) * 2.2}
+            rot={-18 * (1 - springAt(xT, 15, 6)) + Math.sin(Math.max(0, xT - 0.5) * 2.4) * 2.5}
+            sc={0.5 + 0.5 * outBack(xT / 0.42, 2.2)}
+            draw={outCubic(xT / 0.34)}
+            color={acc}
+          />
+        </>
+      )}
+    </PzPlate>
   );
 }
 
 export const searchMissDef: EffectDef<SearchMissParams> = {
   id: "search-miss",
   name: "SearchMiss",
-  description: "搜索触达失败 · 搜商品A只见他人B/C/D连翻多页仍无己方",
-  tags: ["扫过点亮", "滚动计数"],
+  description: "搜索触达失败 · 手机界面特写:结果滚到 99+ 页,你的商品那个位置一直是空的,最后落 ✕",
+  tags: ["滚动计数", "生长描画"],
   selfPosition: true,
   defaults: {
     theme: "dark",
     position: "left",
     kicker: "搜索",
     query: "商品A",
-    resultItems: DEFAULT_RESULT_LABELS,
-    caption: "商品A未出现",
+    mine: "你的商品A",
     pageMax: "99+",
-    times: "0.08|0.35|0.5|2.0|2.35",
+    caption: "搜不到 · 怎么办",
+    times: "0.08|0.4|1.0|3.2|3.8",
     accent: "yellow",
     ...OFFSET_DEFAULTS,
   },
@@ -349,12 +225,12 @@ export const searchMissDef: EffectDef<SearchMissParams> = {
         { label: "右侧", value: "right" },
       ],
     },
-    { key: "kicker", label: "分区眉标", type: "text" },
+    { key: "kicker", label: "眉标(2–4 字,可空)", type: "text" },
     { key: "query", label: "搜索词", type: "text" },
-    { key: "resultItems", label: "结果列表名(|分隔)", type: "text" },
-    { key: "caption", label: "未找到说明", type: "text" },
+    { key: "mine", label: "你的商品名(空位上的字)", type: "text" },
     { key: "pageMax", label: "翻页终点(如 99+)", type: "text" },
-    { key: "times", label: "卡点:栏|词|开始翻|翻到深页|强调", type: "text" },
+    { key: "caption", label: "底部说明(· 分隔,末段随高潮出现)", type: "text" },
+    { key: "times", label: "卡点秒:搜索栏|输入词|开始翻|翻到深页|强调", type: "text" },
     { key: "accent", label: "强调色", type: "select", options: ACCENT_OPTIONS },
     ...OFFSET_CONTROLS,
   ],

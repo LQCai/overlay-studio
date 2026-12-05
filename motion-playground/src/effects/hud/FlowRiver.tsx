@@ -20,28 +20,36 @@ import {
 /*
  * 流量河 · PhonePuzzled 族(小卡版)。
  *
- * 画板版是「河占满主画面 + 54px 状态标题」;这版回到族里的小卡尺寸,只留三件事:
- * 一条扁平河带(粗细 = 水位)、断流处一枚阀门、一枚双层描边的 ✕。
- *
- * 断流是真的断成两截:缺口里什么都不画,左线头几根散丝,右半截留一圈虚线轮廓
- * (「河本该流到那里」);阀门关闭时落 ✕,重连后阀门转开、河从缺口另一侧接上、✕ 缩放收掉。
+ * 旧版把「断流」画成一枚阀门 + 河硬断成两截,读数是「水位 %」。这两个设定都不贴闲鱼:
+ *   - 闲鱼没有一个外部开关能把流量掐断 —— 断流是「反馈变差 → 推荐一点点减少」的终点;
+ *   - 卖家后台没有「水位 %」这个量,他们看的是曝光 / 浏览 / 推荐次数。
+ * 所以这版改成:
+ *   - 河床常驻(河道一直在,两岸是参考线),水按水位在河床里填充 —— 流量变小就是水退下去;
+ *   - 断流 = 水位渐退到 0,河床露出干裂纹,✕ 落在干涸段上(不是阀门上);没有缺口、没有开关;
+ *   - 重连 = 水从上游重新涨回来,干裂纹被水盖住;
+ *   - 读数用 readScale 换算成真实量(如曝光次数),不再用百分比水位。
+ *     (参数名不能叫 scale —— 底板 PzPlate 把 params.scale 当作缩放倍数,填 1200 会把卡片放大 1200 倍)
  *
  * 可见窗口 windows:窗口外整卡淡出,但内部时间轴照走 —— 下一个窗口出现时是同一条河
  * 走到那里的快照,不重画。画面是 t 的纯函数,不使用 CSS transition。
  */
 
 export interface FlowRiverParams extends PzBaseParams {
-  /** 各段流量水位 0–1,| 分隔。决定河带的粗细 */
+  /** 各段流量水位 0–1,| 分隔。决定河床里水的填充宽度 */
   levels: string;
   /** 各段起始秒,| 分隔,相对本卡 start,踩台词开口 */
   times: string;
-  /** 缺口范围 "起段-止段"(1 起算,如 "5-6" = 第 5 段起点到第 6 段起点之间断开);空 = 不断 */
+  /** 断流段范围 "起段-止段"(1 起算,如 "4-5" = 第 4 段起点到第 5 段起点之间没水);空 = 不断流 */
   cut?: string;
   /** 可见窗口,相对本卡 start 的秒数对,| 分隔;空 = 全程在场 */
   windows?: string;
   /** 横轴两端标注,| 分隔(2 枚) */
   axis?: string;
-  /** 水位读数单位 */
+  /** 读数标签(左上角小字),如「曝光」 */
+  label?: string;
+  /** 读数换算:水位 × readScale = 显示值;空 = 按百分比显示 */
+  readScale?: string;
+  /** 读数单位 */
   unit?: string;
   /** 说明末段出现的卡点秒(相对本卡 start);空 = 断流时刻,无断流则随卡头 */
   capAt?: string;
@@ -50,12 +58,15 @@ export interface FlowRiverParams extends PzBaseParams {
 const VB_W = 404;
 const VB_H = 240;
 const W0 = 520;
-/** 河带中线与半宽范围(设计稿 px) */
+/** 河床中线与半宽(设计稿 px):河床固定,水在河床里按水位填充 */
 const RY = 142;
-const HW_MIN = 5;
-const HW_MAX = 24;
+const HW_BED = 24;
+/** 水位在断流段两端的过渡带(x 轴比例):让「退干 / 涨回」是渐变而不是硬跳 */
+const RAMP = 0.06;
 const BLUE = "#8299A4";
 const SAGE = "#7E9179";
+/** 干裂河床的土色:低饱和,不吃强调色 */
+const CRACK = "#9A8B78";
 
 const split = (s: unknown) =>
   String(s ?? "")
@@ -79,7 +90,9 @@ function FlowRiver({ params, playToken }: EffectProps<FlowRiverParams>) {
   const segT = (i: number) =>
     i < at.length ? at[i] : at.length ? at[at.length - 1] + (i - at.length + 1) * 4 : i * 4;
   const axis = split(params.axis).filter(Boolean);
+  const label = String(params.label ?? "水位").trim() || "水位";
   const unit = String(params.unit ?? "%").trim() || "%";
+  const scaleV = nums(params.readScale)[0];
 
   const cutM = /^(\d+)\s*-\s*(\d+)$/.exec(String(params.cut ?? "").trim());
   const cutA = cutM ? clamp01((Number(cutM[1]) - 1) / Math.max(1, N - 1)) : -1;
@@ -100,14 +113,22 @@ function FlowRiver({ params, playToken }: EffectProps<FlowRiverParams>) {
     const i = Math.min(N - 2, Math.floor(f));
     return levelOf(i) + (levelOf(i + 1) - levelOf(i)) * smooth(f - i);
   };
-  /** 缺口(断流)期间水位钉在缺口起点:断流就是没有流量,不能顺着插值慢慢回升 */
-  const levelAt = (x: number) =>
-    hasCut && x > cutA + 1e-6 && x < cutB - 1e-6 ? levelOf(Math.round(cutA * (N - 1))) : levelRaw(x);
+  /**
+   * 断流段里水位是 0(没水就是没水),两端各留一段过渡带:
+   * 断流前水位平滑退到 0,重连后从 0 平滑涨回来 —— 断流是渐变的终点,不是一个开关动作。
+   */
+  const levelAt = (x: number) => {
+    if (!hasCut) return levelRaw(x);
+    if (x <= cutA) return levelRaw(x) * smooth(clamp01((cutA - x) / RAMP));
+    if (x >= cutB) return levelRaw(x) * smooth(clamp01((x - cutB) / RAMP));
+    return 0;
+  };
   const stageAt = (x: number) => (N === 1 ? 0 : Math.min(N - 1, Math.round(clamp01(x) * (N - 1))));
   const X = (x: number) => VB_W * x;
-  const HW = (x: number) => HW_MIN + (HW_MAX - HW_MIN) * levelAt(x);
+  /** 水的半宽:按水位填满河床;水位 0 → 0(河床全露出来) */
+  const HW = (x: number) => HW_BED * levelAt(x);
 
-  const bandPath = (a: number, b: number) => {
+  const bandPath = (a: number, b: number, hw: (x: number) => number) => {
     if (b - a < 1e-4) return null;
     const n = Math.max(2, Math.round((b - a) * 64));
     const up: string[] = [];
@@ -115,8 +136,8 @@ function FlowRiver({ params, playToken }: EffectProps<FlowRiverParams>) {
     const mid: string[] = [];
     for (let i = 0; i <= n; i++) {
       const x = a + ((b - a) * i) / n;
-      up.push(`${f1(X(x))} ${f1(RY - HW(x))}`);
-      dn.push(`${f1(X(x))} ${f1(RY + HW(x))}`);
+      up.push(`${f1(X(x))} ${f1(RY - hw(x))}`);
+      dn.push(`${f1(X(x))} ${f1(RY + hw(x))}`);
       mid.push(`${f1(X(x))} ${f1(RY)}`);
     }
     return {
@@ -125,26 +146,24 @@ function FlowRiver({ params, playToken }: EffectProps<FlowRiverParams>) {
     };
   };
 
-  const ranges: [number, number][] = [];
-  if (hasCut) {
-    ranges.push([0, Math.min(xNow, cutA)]);
-    if (xNow > cutB) ranges.push([cutB, xNow]);
-  } else {
-    ranges.push([0, xNow]);
-  }
+  /** 有水的区段:断流段里没水,拆成前后两截;整段都没水的片段直接丢掉 */
+  const ranges: [number, number][] = hasCut
+    ? [
+        [0, Math.min(xNow, cutA)],
+        [cutB, xNow],
+      ]
+    : [[0, xNow]];
   const pieces = ranges
-    .map(([a, b]) => ({ a, b, band: bandPath(a, b) }))
+    .map(([a, b]) => ({ a, b, band: bandPath(a, b, HW) }))
     .filter((p) => p.band)
-    .map((p) => ({ a: p.a, b: p.b, d: p.band!.d, mid: p.band!.mid }));
-
-  // 未走到的部分:一圈虚线轮廓,暗示「河本该流到那里」
-  const ghosts: string[] = [];
-  if (hasCut) {
-    if (xNow < cutA) ghosts.push(bandPath(xNow, cutA)?.d ?? "");
-    ghosts.push(bandPath(Math.max(xNow, cutB), 1)?.d ?? "");
-  } else {
-    ghosts.push(bandPath(xNow, 1)?.d ?? "");
-  }
+    .map((p) => ({ a: p.a, b: p.b, d: p.band!.d, mid: p.band!.mid }))
+    .filter((p) => {
+      // 整段水位都接近 0 的片段不画(零面积多边形)
+      for (let i = 0; i <= 8; i++) {
+        if (HW(p.a + ((p.b - p.a) * i) / 8) > 0.6) return true;
+      }
+      return false;
+    });
 
   // ── 可见窗口 ──
   const windows = split(params.windows)
@@ -170,8 +189,9 @@ function FlowRiver({ params, playToken }: EffectProps<FlowRiverParams>) {
   const xT = ts - cutAt * sp;
   const reAt = hasCut ? segT(stageAt(cutB)) * sp : 0;
   const xOut = reconnected ? 1 - inCubic(pzProg(ts, reAt, 0.35)) : 1;
-  const mx = hasCut ? X((cutA + cutB) / 2) : 0;
-  // 断流后左半截的水就停了:流纹只走到缺口开始那一刻;右半截(重连后)照常流
+  // ✕ 落在干涸段靠右的位置,左侧留给裂纹先露出来(不然 ✕ 会把裂纹盖住)
+  const mx = hasCut ? X(cutA + (cutB - cutA) * 0.72) : 0;
+  // 水流纹:断流后左半截停住(没水可流),重连后右半截照常流
   const flowL = hasCut ? Math.min(t, cutAt) : t;
   const flowR = t;
   const curLevel = levelAt(xNow);
@@ -181,6 +201,10 @@ function FlowRiver({ params, playToken }: EffectProps<FlowRiverParams>) {
   const capAt = nums(params.capAt)[0];
   const tailAt = capAt != null ? capAt * sp : hasCut ? cutAt * sp : undefined;
   const segs = capSegs(params.caption, ts, headP, tailAt != null ? [tailAt] : []);
+
+  const bed = bandPath(0, 1, () => HW_BED);
+  /** 读数:有 scale 就换算成真实量,否则按百分比 */
+  const readText = scaleV != null ? String(Math.round(curLevel * scaleV)) : String(Math.round(curLevel * 100));
 
   return (
     <PzPlate
@@ -193,22 +217,17 @@ function FlowRiver({ params, playToken }: EffectProps<FlowRiverParams>) {
       ty={ty}
       segs={segs}
       growP={outCubic(pzProg(ts, 0.05, 0.95))}
+      disc={false}
     >
-      {/* 未走到的部分:虚线轮廓 */}
-      {ghosts.map((d, i) =>
-        d ? (
-          <path
-            key={i}
-            d={d}
-            fill="none"
-            stroke="rgba(255,255,255,0.2)"
-            strokeWidth={1.6}
-            strokeDasharray="6 6"
-          />
-        ) : null,
+      {/* 河床:河道一直在,两岸是参考线;水退了它就露出来 */}
+      {bed && (
+        <g>
+          <path d={bed.d} fill="rgba(255,255,255,0.1)" />
+          <path d={bed.mid} fill="none" stroke="rgba(255,255,255,0.26)" strokeWidth={1.4} strokeDasharray="2 6" />
+        </g>
       )}
 
-      {/* 河身:扁平实色带,粗细 = 水位 */}
+      {/* 水:按水位填在河床里;断流段没水 */}
       {pieces.map((p, i) => (
         <g key={i}>
           <path d={p.d} fill={hasCut && p.a >= cutB - 1e-6 ? SAGE : BLUE} />
@@ -225,34 +244,29 @@ function FlowRiver({ params, playToken }: EffectProps<FlowRiverParams>) {
         </g>
       ))}
 
-      {/* 断口:左线头几根散丝 + 阀门 */}
-      {cutShown && (
-        <g>
-          {[[16, -9], [18, 2], [14, 10]].map(([dx, dy], i) => (
-            <line
+      {/* 干裂纹:断流段里水位退干后露出,随讲述推进逐道出现;画在水面之上,水涨回来才盖住 */}
+      {hasCut &&
+        [0.22, 0.4, 0.58].map((k, i) => {
+          const x = cutA + (cutB - cutA) * k;
+          if (xNow < x) return null;
+          const p = outCubic(clamp01((xNow - x) / 0.03));
+          const cx = X(x);
+          const lean = i % 2 === 0 ? 5 : -5;
+          return (
+            <path
               key={i}
-              x1={f1(X(cutA) + 2)}
-              y1={RY}
-              x2={f1(X(cutA) + dx * clamp01(xT / 0.3))}
-              y2={f1(RY + dy * clamp01(xT / 0.3))}
-              stroke={BLUE}
-              strokeWidth={3}
+              d={`M${f1(cx + lean)} ${f1(RY - HW_BED + 5)} L${f1(cx - lean)} ${f1(RY - 3)} L${f1(cx + lean * 0.6)} ${f1(RY + 4)} L${f1(cx - lean * 0.8)} ${f1(RY + HW_BED - 5)}`}
+              fill="none"
+              stroke={CRACK}
+              strokeWidth={2.6}
               strokeLinecap="round"
-              opacity={0.8}
+              strokeLinejoin="round"
+              opacity={f1(0.85 * p)}
             />
-          ))}
-          <g transform={`translate(${f1(mx)} ${RY})`}>
-            <circle r={19} fill="#33363F" />
-            <circle r={19} fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth={1.6} />
-            <g transform={`rotate(${f1(90 * outCubic(pzProg(ts, reAt, 0.35)) * (reconnected ? 1 : 0))})`}>
-              <rect x={-4} y={-27} width={8} height={22} rx={4} fill="#555A66" />
-              <rect x={-17} y={-31} width={34} height={8} rx={4} fill="#6B7180" />
-            </g>
-          </g>
-        </g>
-      )}
+          );
+        })}
 
-      {/* 高潮:断流 → 阀门上方落双层描边 ✕;重连后缩放收掉 */}
+      {/* 高潮:断流 → ✕ 落在干涸的河床上;水涨回来后缩放收掉 */}
       {cutShown && xOut > 0.01 && xT > 0 && (
         <g opacity={clamp01(xOut * 1.4)}>
           <Burst x={mx} y={RY} p={clamp01((xT - 0.04) / 0.38)} color={acc} />
@@ -267,23 +281,23 @@ function FlowRiver({ params, playToken }: EffectProps<FlowRiverParams>) {
         </g>
       )}
 
-      {/* 右上:水位读数 —— 全画面唯一的数字 */}
+      {/* 右上:读数 —— 全画面唯一的数字;归零转强调色 */}
       {zero ? (
-        <BigNum x={300} y={62} size={46} color={acc}>
+        <BigNum x={390} y={62} size={46} color={acc} anchor="end">
           0{unit}
         </BigNum>
       ) : (
-        <text x={300} y={62} fontSize={40} fontWeight={800} fill="#FBF7F0">
-          {Math.round(curLevel * 100)}
-          <tspan fontSize={18} dx={2} fill="rgba(255,255,255,0.5)">
+        <text x={390} y={62} textAnchor="end" fontSize={40} fontWeight={800} fill="#FBF7F0">
+          {readText}
+          <tspan fontSize={18} dx={5} fill="rgba(255,255,255,0.5)">
             {unit}
           </tspan>
         </text>
       )}
 
-      {/* 横轴两端标注 */}
+      {/* 左上:读数标签;左下 / 右下:横轴两端标注 */}
       <text x={14} y={30} fontSize={11.5} fontWeight={700} fill="rgba(255,255,255,0.42)">
-        水位
+        {label}
       </text>
       {axis[0] ? (
         <text x={14} y={226} fontSize={11.5} fontWeight={700} fill="rgba(255,255,255,0.42)">
@@ -302,7 +316,7 @@ function FlowRiver({ params, playToken }: EffectProps<FlowRiverParams>) {
 export const flowRiverDef: EffectDef<FlowRiverParams> = {
   id: "flow-river",
   name: "FlowRiver",
-  description: "流量河 · 小卡:扁平河带随讲述变细,断流处阀门关闭落 ✕,重连后河从缺口另一侧接上",
+  description: "流量河 · 小卡:河床常驻,水按水位填充;流量变小是水退下去,断流是水位退干露出裂纹,水涨回来即恢复",
   tags: ["生长描画", "滚动计数"],
   selfPosition: true,
   defaults: {
@@ -314,6 +328,8 @@ export const flowRiverDef: EffectDef<FlowRiverParams> = {
     cut: "4-5",
     windows: "",
     axis: "起点|终点",
+    label: "水位",
+    readScale: "",
     unit: "%",
     capAt: "",
     caption: "前因 · 后果",
@@ -333,12 +349,14 @@ export const flowRiverDef: EffectDef<FlowRiverParams> = {
       ],
     },
     { key: "kicker", label: "眉标(2–4 字,可空)", type: "text" },
-    { key: "levels", label: "各段水位 0–1(| 分隔,决定河带粗细)", type: "text" },
+    { key: "levels", label: "各段水位 0–1(| 分隔,决定河床里水的宽度)", type: "text" },
     { key: "times", label: "各段起始秒(| 分隔,相对本卡 start,踩台词)", type: "text" },
-    { key: "cut", label: "缺口范围(如 4-5 = 第 4 段到第 5 段之间断开;空 = 不断)", type: "text" },
+    { key: "cut", label: "断流段范围(如 4-5 = 第 4 段起点到第 5 段起点之间没水;空 = 不断流)", type: "text" },
     { key: "windows", label: "可见窗口(秒,相对本卡 start;如 0-6|28-36;空 = 全程在场)", type: "text" },
     { key: "axis", label: "横轴两端标注(| 分隔,2 枚)", type: "text" },
-    { key: "unit", label: "水位读数单位", type: "text" },
+    { key: "label", label: "读数标签(左上角小字)", type: "text" },
+    { key: "readScale", label: "读数换算(水位 × readScale = 显示值;空 = 按百分比)", type: "text" },
+    { key: "unit", label: "读数单位", type: "text" },
     { key: "caption", label: "底部说明(· 分隔,末段随断流出现)", type: "text" },
     { key: "capAt", label: "说明末段的卡点秒(空 = 断流时刻)", type: "text" },
     { key: "accent", label: "强调色", type: "select", options: ACCENT_OPTIONS },

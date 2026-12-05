@@ -224,7 +224,7 @@ export const searchMissDef: EffectDef<SearchMissParams> = {
       type: "select",
       options: [
         { label: "左侧", value: "left" },
-        { label: "右侧", value: "right" },
+        { label: "右侧", value: "right" }, { label: "居中", value: "center" },
       ],
     },
     { key: "kicker", label: "眉标(2–4 字,可空)", type: "text" },
@@ -235,6 +235,7 @@ export const searchMissDef: EffectDef<SearchMissParams> = {
     { key: "times", label: "卡点秒:搜索栏|输入词|开始翻|翻到深页|强调", type: "text" },
     { key: "accent", label: "强调色", type: "select", options: ACCENT_OPTIONS },
     { key: "width", label: "目标宽度(px,配 focus-card 展开用;0 = 默认)", type: "range", min: 260, max: 1000, step: 10, unit: "px" },
+    { key: "full", label: "铺满可用区(全屏讲解;配 focus-card 把人物缩到角落小窗)", type: "toggle" },
     ...OFFSET_CONTROLS,
   ],
   Component: SearchMiss,

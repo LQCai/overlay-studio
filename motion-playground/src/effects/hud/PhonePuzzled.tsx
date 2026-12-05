@@ -4,6 +4,7 @@ import type { EffectDef, EffectProps } from "../types";
 import { useCardElapsed, usePlateSpeed } from "./useTimelineTime";
 import { useStageGeom } from "../../overlay/StageContext";
 import { plateMaxWidth } from "./stageLayout";
+import { pzFullTop, pzFullWidth, pzPad } from "./puzzledKit";
 import {
   ACCENT_OPTIONS,
   ACCENT_SWATCH,
@@ -17,7 +18,7 @@ import { clamp01, inCubic, lerp, outBack, outCubic, springAt } from "./narrative
 
 export interface PhonePuzzledParams {
   theme: "dark" | "light";
-  position: "left" | "right";
+  position: "left" | "right" | "center";
   /** 眉标,可空 */
   kicker: string;
   /** 底部说明,· 分隔;末段随问号出现并强调,可空 */
@@ -25,6 +26,10 @@ export interface PhonePuzzledParams {
   /** 卡点秒:琢磨|起疑|问号 */
   times: string;
   accent: string;
+  /** 目标宽度(px,默认用组件 W0) */
+  width?: number;
+  /** 铺满可用区:按可用高度反推最大宽度并居中,字号跟着放大 */
+  full?: boolean;
   offsetX?: number;
   offsetY?: number;
   __t?: number;
@@ -161,7 +166,10 @@ function QuestionGlyph({ draw, dot, color }: { draw: number; dot: number; color:
 function PhonePuzzled({ params, playToken }: EffectProps<PhonePuzzledParams>) {
   const stageG = useStageGeom();
   const uid = useId().replace(/[^\w-]/g, "");
-  const { position, accent, theme } = params;
+  const { accent, theme } = params;
+  const full = params.full === true;
+  // 铺满模式强制居中:左右锚点会被人脸线夹住,只有居中才拿得到整幅可用宽
+  const position = full ? "center" : params.position;
   const extra = params as PhonePuzzledParams & { scale?: number; __scale?: number };
   const t0 = useCardElapsed(params, playToken);
   const sp = usePlateSpeed();
@@ -190,9 +198,19 @@ function PhonePuzzled({ params, playToken }: EffectProps<PhonePuzzledParams>) {
   const bubbleLine = light ? "rgba(20,20,24,0.12)" : "none";
 
   const sc = (Number(extra.scale) || 1) * (Number(extra.__scale) || 1);
-  const W = Math.round(Math.min(W0, Math.max(W_MIN, plateMaxWidth(stageG, position, sc, params.offsetX ?? 0))));
-  const innerW = W - PAD * 2;
+  const oy = Number(params.offsetY) || 0;
+  const maxW = plateMaxWidth(stageG, position, sc, params.offsetX ?? 0);
+  const kicker = String(params.kicker ?? "").trim();
+  const segs = splitCaption(params.caption);
+  const W = full
+    ? pzFullWidth(stageG, VB_W, VB_H, Math.max(W_MIN, maxW), !!kicker, segs.length > 0, oy)
+    : Math.round(Math.min(W0, Math.max(W_MIN, maxW)));
+  const pad = full ? pzPad(W) : PAD;
+  const innerW = W - pad * 2;
   const innerH = Math.round((innerW * VB_H) / VB_W);
+  const capFont = Math.max(16, Math.min(full ? 40 : 16, Math.round(W / 34)));
+  const kickerFont = Math.max(12, Math.min(full ? 26 : 12, Math.round(W / 48)));
+  const fullTop = full ? pzFullTop(stageG, oy) : undefined;
 
   const groupIn = outCubic(ts / 0.4);
   const enter = springAt(ts, 15, 8.5);
@@ -242,8 +260,6 @@ function PhonePuzzled({ params, playToken }: EffectProps<PhonePuzzledParams>) {
   const satWig = Math.sin(Math.max(0, q - 0.12) * 4.2) * 6;
   const burst = clamp01((q - 0.04) / 0.38);
 
-  const kicker = String(params.kicker ?? "").trim();
-  const segs = splitCaption(params.caption);
   const headIn = outCubic((ts - 0.25) / 0.4);
   const tailIn = outCubic((q - 0.12) / 0.45);
   const accentText: CSSProperties = light
@@ -257,15 +273,16 @@ function PhonePuzzled({ params, playToken }: EffectProps<PhonePuzzledParams>) {
         ["--hud-acc" as string]: accVar,
         ...offsetVars(params),
         opacity: 1,
-        transformOrigin: position === "right" ? "right center" : "left center",
+        transformOrigin: position === "right" ? "right center" : position === "center" ? "center center" : "left center",
+        ...(fullTop !== undefined ? { top: fullTop, left: "50%", ["--anchor-tf" as string]: "translate(-50%, -50%)" } : {}),
       }}
     >
       <div
         data-fx-role="group"
         style={{
           width: W,
-          borderRadius: 16,
-          padding: `${PAD}px ${PAD}px 16px`,
+          borderRadius: full ? 24 : 16,
+          padding: `${pad}px ${pad}px ${full ? Math.round(pad * 0.9) : 16}px`,
           fontFamily: FONT,
           background: plate,
           boxShadow: light
@@ -281,7 +298,7 @@ function PhonePuzzled({ params, playToken }: EffectProps<PhonePuzzledParams>) {
               display: "flex",
               alignItems: "center",
               gap: 8,
-              fontSize: 12,
+              fontSize: kickerFont,
               fontWeight: 700,
               lineHeight: 1,
               letterSpacing: "0.2em",
@@ -491,7 +508,7 @@ function PhonePuzzled({ params, playToken }: EffectProps<PhonePuzzledParams>) {
               display: "flex",
               flexWrap: "wrap",
               alignItems: "baseline",
-              fontSize: 16,
+              fontSize: capFont,
               fontWeight: 700,
               lineHeight: 1.35,
               color: ink,
@@ -546,13 +563,14 @@ export const phonePuzzledDef: EffectDef<PhonePuzzledParams> = {
       type: "select",
       options: [
         { label: "左侧", value: "left" },
-        { label: "右侧", value: "right" },
+        { label: "右侧", value: "right" }, { label: "居中", value: "center" },
       ],
     },
     { key: "kicker", label: "眉标(可空)", type: "text" },
     { key: "caption", label: "底部说明(· 分隔,末段随问号出现,可空)", type: "text" },
     { key: "times", label: "卡点秒:琢磨|起疑|问号", type: "text" },
     { key: "accent", label: "问号强调色", type: "select", options: ACCENT_OPTIONS },
+    { key: "full", label: "铺满可用区(全屏讲解;配 focus-card 把人物缩到角落小窗)", type: "toggle" },
     ...OFFSET_CONTROLS,
   ],
   Component: PhonePuzzled,

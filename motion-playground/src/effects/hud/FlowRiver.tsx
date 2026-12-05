@@ -59,8 +59,8 @@ const VB_W = 404;
 const VB_H = 240;
 const W0 = 520;
 /** 河床中线与半宽(设计稿 px):河床固定,水在河床里按水位填充 */
-const RY = 142;
-const HW_BED = 24;
+const RY0 = 142;
+const HW_BED0 = 24;
 /** 水位在断流段两端的过渡带(x 轴比例):让「退干 / 涨回」是渐变而不是硬跳 */
 const RAMP = 0.06;
 const BLUE = "#8299A4";
@@ -81,6 +81,11 @@ const smooth = (x: number) => x * x * (3 - 2 * x);
 function FlowRiver({ params, playToken }: EffectProps<FlowRiverParams>) {
   const { t, ts, sp, DUR, fin, cOut } = usePzClock(params, playToken);
   const acc = "#ffe600";
+  const full = params.full === true;
+  // 铺满模式:河床加宽、读数与标注放大 —— 不然放大后只剩一条细带,两侧全是空
+  const RY = full ? 132 : RY0;
+  const HW_BED = full ? 42 : HW_BED0;
+  const TX = full ? 1.3 : 1;
 
   // ── 内容 ──
   const lv = nums(params.levels);
@@ -223,7 +228,7 @@ function FlowRiver({ params, playToken }: EffectProps<FlowRiverParams>) {
       {bed && (
         <g>
           <path d={bed.d} fill="rgba(255,255,255,0.1)" />
-          <path d={bed.mid} fill="none" stroke="rgba(255,255,255,0.26)" strokeWidth={1.4} strokeDasharray="2 6" />
+          <path d={bed.mid} fill="none" stroke="rgba(255,255,255,0.26)" strokeWidth={full ? 2 : 1.4} strokeDasharray="2 6" />
         </g>
       )}
 
@@ -236,7 +241,7 @@ function FlowRiver({ params, playToken }: EffectProps<FlowRiverParams>) {
             fill="none"
             stroke="#fff"
             strokeOpacity={0.5}
-            strokeWidth={3}
+            strokeWidth={full ? 4 : 3}
             strokeDasharray="22 46"
             strokeLinecap="round"
             strokeDashoffset={f1(-((p.b <= cutA + 1e-6 ? flowL : flowR) * 34))}
@@ -258,7 +263,7 @@ function FlowRiver({ params, playToken }: EffectProps<FlowRiverParams>) {
               d={`M${f1(cx + lean)} ${f1(RY - HW_BED + 5)} L${f1(cx - lean)} ${f1(RY - 3)} L${f1(cx + lean * 0.6)} ${f1(RY + 4)} L${f1(cx - lean * 0.8)} ${f1(RY + HW_BED - 5)}`}
               fill="none"
               stroke={CRACK}
-              strokeWidth={2.6}
+              strokeWidth={full ? 3.4 : 2.6}
               strokeLinecap="round"
               strokeLinejoin="round"
               opacity={f1(0.85 * p)}
@@ -274,7 +279,7 @@ function FlowRiver({ params, playToken }: EffectProps<FlowRiverParams>) {
             x={mx}
             y={RY + Math.sin(Math.max(0, xT - 0.5) * 3.6) * 2.2}
             rot={-18 * (1 - springAt(xT, 15, 6)) + Math.sin(Math.max(0, xT - 0.5) * 2.4) * 2.5}
-            sc={(0.5 + 0.5 * outBack(xT / 0.42, 2.2)) * xOut * 0.9}
+            sc={(0.5 + 0.5 * outBack(xT / 0.42, 2.2)) * xOut * (full ? 1.25 : 0.9)}
             draw={outCubic(xT / 0.34)}
             color={acc}
           />
@@ -283,29 +288,29 @@ function FlowRiver({ params, playToken }: EffectProps<FlowRiverParams>) {
 
       {/* 右上:读数 —— 全画面唯一的数字;归零转强调色 */}
       {zero ? (
-        <BigNum x={390} y={62} size={46} color={acc} anchor="end">
+        <BigNum x={390} y={64} size={Math.round(46 * TX)} color={acc} anchor="end">
           0{unit}
         </BigNum>
       ) : (
-        <text x={390} y={62} textAnchor="end" fontSize={40} fontWeight={800} fill="#FBF7F0">
+        <text x={390} y={64} textAnchor="end" fontSize={Math.round(40 * TX)} fontWeight={800} fill="#FBF7F0">
           {readText}
-          <tspan fontSize={18} dx={5} fill="rgba(255,255,255,0.5)">
+          <tspan fontSize={Math.round(18 * TX)} dx={5} fill="rgba(255,255,255,0.5)">
             {unit}
           </tspan>
         </text>
       )}
 
       {/* 左上:读数标签;左下 / 右下:横轴两端标注 */}
-      <text x={14} y={30} fontSize={11.5} fontWeight={700} fill="rgba(255,255,255,0.42)">
+      <text x={14} y={32} fontSize={11.5 * TX} fontWeight={700} fill="rgba(255,255,255,0.42)">
         {label}
       </text>
       {axis[0] ? (
-        <text x={14} y={226} fontSize={11.5} fontWeight={700} fill="rgba(255,255,255,0.42)">
+        <text x={14} y={224} fontSize={11.5 * TX} fontWeight={700} fill="rgba(255,255,255,0.42)">
           {axis[0]}
         </text>
       ) : null}
       {axis[1] ? (
-        <text x={390} y={226} textAnchor="end" fontSize={11.5} fontWeight={700} fill="rgba(255,255,255,0.42)">
+        <text x={390} y={224} textAnchor="end" fontSize={11.5 * TX} fontWeight={700} fill="rgba(255,255,255,0.42)">
           {axis[1]}
         </text>
       ) : null}
@@ -345,7 +350,7 @@ export const flowRiverDef: EffectDef<FlowRiverParams> = {
       type: "select",
       options: [
         { label: "左侧", value: "left" },
-        { label: "右侧", value: "right" },
+        { label: "右侧", value: "right" }, { label: "居中", value: "center" },
       ],
     },
     { key: "kicker", label: "眉标(2–4 字,可空)", type: "text" },
@@ -361,6 +366,7 @@ export const flowRiverDef: EffectDef<FlowRiverParams> = {
     { key: "capAt", label: "说明末段的卡点秒(空 = 断流时刻)", type: "text" },
     { key: "accent", label: "强调色", type: "select", options: ACCENT_OPTIONS },
     { key: "width", label: "目标宽度(px,配 focus-card 展开用;0 = 默认)", type: "range", min: 260, max: 1000, step: 10, unit: "px" },
+    { key: "full", label: "铺满可用区(全屏讲解;配 focus-card 把人物缩到角落小窗)", type: "toggle" },
     ...OFFSET_CONTROLS,
   ],
   Component: FlowRiver,

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useId } from "react";
 import { useCardElapsed, usePlateSpeed } from "./useTimelineTime";
 import { useStageGeom } from "../../overlay/StageContext";
+import type { StageGeom } from "../../overlay/stageGeom";
 import { plateMaxWidth } from "./stageLayout";
 import { ACCENT_SWATCH, ACCENT_VAR, offsetVars } from "./accent";
 import { clamp01, inCubic, lerp, outBack, outCubic, springAt } from "./narrative/kit";
@@ -47,7 +48,7 @@ export const f1 = (v: number) => v.toFixed(1);
 /** 这一族卡共有的参数 */
 export interface PzBaseParams {
   theme: "dark" | "light";
-  position: "left" | "right";
+  position: "left" | "right" | "center";
   /** 眉标,2–4 字,可空 */
   kicker: string;
   /** 底部说明,· 分隔,≤2 段;末段随高潮出现并强调 */
@@ -55,6 +56,11 @@ export interface PzBaseParams {
   accent: string;
   /** 目标宽度(px,默认用组件 W0):配 focus-card 运镜时给一个更大的值,让人物缩进小框后卡片展开 */
   width?: number;
+  /**
+   * 铺满可用区:忽略 width,按「章节条以下、字幕条以上」的可用高度反推最大宽度并居中,
+   * 字号/内边距跟着放大。用于难懂表达的全屏讲解(配 focus-card 把人物缩到角落小窗)。
+   */
+  full?: boolean;
   offsetX?: number;
   offsetY?: number;
   __t?: number;
@@ -478,6 +484,48 @@ export function BigNum({
 
 /* ── 同族底板 ── */
 
+/** 铺满模式:上留白 = 章节条下沿 + 呼吸;下留白 = 底部双语字幕区 */
+const PZ_FULL_TOP_PAD = 20;
+const PZ_FULL_BOTTOM = 150;
+
+/** 内边距跟着卡宽走(18–28px) */
+export const pzPad = (W: number) => Math.max(18, Math.min(28, Math.round(W / 45)));
+
+/** 铺满时那条可用带子:上沿、可用高度、垂直中线 */
+export function pzFullBand(g: StageGeom, oy: number) {
+  const top = g.anchorTop + 48 + PZ_FULL_TOP_PAD;
+  const availH = Math.max(240, g.SH - top - PZ_FULL_BOTTOM - 2 * Math.abs(oy));
+  return { top, availH, center: top + (g.SH - top - PZ_FULL_BOTTOM) / 2 };
+}
+
+export const pzFullTop = (g: StageGeom, oy: number) => Math.round(pzFullBand(g, oy).center);
+
+/**
+ * 铺满模式的卡宽:由可用高度反推(插画视窗比例固定,高度才是真正的瓶颈),
+ * 再用横向可用宽封顶。字号/内边距跟着宽度走,所以这里要迭代几次收敛。
+ */
+export function pzFullWidth(
+  g: StageGeom,
+  vbW: number,
+  vbH: number,
+  maxW: number,
+  hasKicker: boolean,
+  hasCap: boolean,
+  oy: number,
+) {
+  const { availH } = pzFullBand(g, oy);
+  let W = maxW;
+  for (let i = 0; i < 6; i++) {
+    const pad = pzPad(W);
+    const kickerH = hasKicker ? Math.max(12, Math.min(26, Math.round(W / 48))) + 12 : 0;
+    const capH = hasCap ? 12 + Math.round(Math.max(16, Math.min(40, Math.round(W / 34))) * 1.35 * 1.15) : 0;
+    const fixed = pad + kickerH + capH + Math.round(pad * 0.9);
+    const innerH = Math.max(80, availH - fixed);
+    W = Math.min(maxW, Math.round((innerH * vbW) / vbH) + pad * 2);
+  }
+  return W;
+}
+
 export interface PzPlateProps {
   params: PzBaseParams;
   /** 理想宽度与最小宽度 */
@@ -516,7 +564,11 @@ export function PzPlate({
 }: PzPlateProps) {
   const stageG = useStageGeom();
   const uid = useId().replace(/[^\w-]/g, "");
-  const { position, accent, theme } = params;
+  const full = params.full === true;
+  // 铺满模式强制居中:左右锚点会被人脸线夹住,只有居中才拿得到整幅可用宽
+  const position = full ? "center" : params.position;
+  const accent = params.accent;
+  const theme = params.theme;
   const extra = params as PzBaseParams & { scale?: number; __scale?: number };
   const acc = ACCENT_SWATCH[accent] ?? ACCENT_SWATCH.yellow;
   const accVar = ACCENT_VAR[accent] ?? ACCENT_VAR.yellow;
@@ -534,14 +586,21 @@ export function PzPlate({
   const sc = (Number(extra.scale) || 1) * (Number(extra.__scale) || 1);
   const maxW = plateMaxWidth(stageG, position, sc, params.offsetX ?? 0);
   const baseW = Math.min(W0, Math.max(W_MIN, maxW));
-  const targetW = Math.min(Math.round(Number(params.width) || W0), Math.max(W_MIN, maxW));
+  const oy = Number(params.offsetY) || 0;
+  const targetW = full
+    ? pzFullWidth(stageG, vbW, vbH, Math.max(W_MIN, maxW), !!kicker, segs.length > 0, oy)
+    : Math.min(Math.round(Number(params.width) || W0), Math.max(W_MIN, maxW));
   const grow = typeof growP === "number" ? clamp01(growP) : 1;
   const W = Math.round(baseW + (targetW - baseW) * grow);
-  const innerW = W - PZ_PAD * 2;
+  // 铺满时内边距跟着放大,不然 1100px 的卡还留着 18px 的窄边,像被放大的小卡
+  const pad = full ? pzPad(W) : PZ_PAD;
+  const innerW = W - pad * 2;
   const innerH = Math.round((innerW * vbH) / vbW);
   // 宽卡(配 focus-card 运镜展开时)的说明跟着长大,不然 780px 卡上还是 16px 小字
-  const capFont = Math.max(16, Math.min(22, Math.round(W / 34)));
-  const kickerFont = Math.max(12, Math.min(16, Math.round(W / 48)));
+  const capFont = Math.max(16, Math.min(full ? 40 : 22, Math.round(W / 34)));
+  const kickerFont = Math.max(12, Math.min(full ? 26 : 16, Math.round(W / 48)));
+  // 铺满:垂直方向在「章节条以下、字幕条以上」这条带子里居中,而不是整幅画面居中
+  const fullTop = full ? pzFullTop(stageG, oy) : undefined;
 
   const accentText = light
     ? { color: ink, background: `linear-gradient(transparent 58%, ${acc}8C 58%)`, padding: "0 2px" }
@@ -554,15 +613,16 @@ export function PzPlate({
         ["--hud-acc" as string]: accVar,
         ...offsetVars(params),
         opacity: 1,
-        transformOrigin: position === "right" ? "right center" : "left center",
+        transformOrigin: position === "right" ? "right center" : position === "center" ? "center center" : "left center",
+        ...(fullTop !== undefined ? { top: fullTop, left: "50%", ["--anchor-tf" as string]: "translate(-50%, -50%)" } : {}),
       }}
     >
       <div
         data-fx-role="group"
         style={{
           width: W,
-          borderRadius: 16,
-          padding: `${PZ_PAD}px ${PZ_PAD}px 16px`,
+          borderRadius: full ? 24 : 16,
+          padding: `${pad}px ${pad}px ${full ? Math.round(pad * 0.9) : 16}px`,
           fontFamily: PZ_FONT,
           background: plate,
           boxShadow: light

@@ -29,6 +29,7 @@ import { flowLineDef } from "./hud/FlowLine";
 import { bubbleZeroDef } from "./hud/BubbleZero";
 import { bubbleWallDef } from "./hud/BubbleWall";
 import { flowRiverDef } from "./hud/FlowRiver";
+import { actionTripleDef } from "./hud/ActionTriple";
 import { growthBarsDef } from "./hud/narrative/GrowthBars";
 import { donutSplitDef } from "./hud/narrative/DonutSplit";
 import { waterfallBridgeDef } from "./hud/narrative/WaterfallBridge";
@@ -71,7 +72,7 @@ export const EFFECT_GROUPS: EffectGroup[] = [
   },
   {
     title: "教程标注",
-    effects: [termCardDef, uiCalloutDef, searchMissDef, feedMissDef, phonePuzzledDef],
+    effects: [termCardDef, uiCalloutDef, searchMissDef, feedMissDef, phonePuzzledDef, actionTripleDef],
   },
   {
     title: "文字进场",

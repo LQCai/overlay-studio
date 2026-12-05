@@ -89,6 +89,7 @@ function SearchMiss({ params, playToken }: EffectProps<SearchMissParams>) {
       op={groupIn * cOut}
       ty={10 * (1 - groupIn) + 6 * (1 - cOut)}
       segs={segs}
+      growP={outCubic(pzProg(ts, 0.05, 0.95))}
     >
       <defs>
         <clipPath id={`${uid}-list`}>
@@ -212,6 +213,7 @@ export const searchMissDef: EffectDef<SearchMissParams> = {
     caption: "搜不到 · 怎么办",
     times: "0.08|0.4|1.0|3.2|3.8",
     accent: "yellow",
+    width: 0,
     ...OFFSET_DEFAULTS,
   },
   controls: [
@@ -232,6 +234,7 @@ export const searchMissDef: EffectDef<SearchMissParams> = {
     { key: "caption", label: "底部说明(· 分隔,末段随高潮出现)", type: "text" },
     { key: "times", label: "卡点秒:搜索栏|输入词|开始翻|翻到深页|强调", type: "text" },
     { key: "accent", label: "强调色", type: "select", options: ACCENT_OPTIONS },
+    { key: "width", label: "目标宽度(px,配 focus-card 展开用;0 = 默认)", type: "range", min: 260, max: 1000, step: 10, unit: "px" },
     ...OFFSET_CONTROLS,
   ],
   Component: SearchMiss,

@@ -110,6 +110,7 @@ function TagMismatch({ params, playToken }: EffectProps<TagMismatchParams>) {
       op={groupIn * cOut}
       ty={10 * (1 - groupIn) + 6 * (1 - cOut)}
       segs={segs}
+      growP={outCubic(pzProg(ts, 0.05, 0.95))}
     >
       {/* 左:想买保温杯的人 —— 打叉后缩放收掉(不做半透明淡出) */}
       {leftOut > 0.01 && (
@@ -242,6 +243,7 @@ export const tagMismatchDef: EffectDef<TagMismatchParams> = {
     caption: "对不上 · 怎么办",
     times: "0.15|0.9|1.8|2.6|3.6",
     accent: "yellow",
+    width: 0,
     ...OFFSET_DEFAULTS,
   },
   controls: [
@@ -262,6 +264,7 @@ export const tagMismatchDef: EffectDef<TagMismatchParams> = {
     { key: "caption", label: "底部说明(· 分隔,末段随高潮出现)", type: "text" },
     { key: "times", label: "卡点秒:上场|贴标签|凑近|打叉|设问", type: "text" },
     { key: "accent", label: "强调色", type: "select", options: ACCENT_OPTIONS },
+    { key: "width", label: "目标宽度(px,配 focus-card 展开用;0 = 默认)", type: "range", min: 260, max: 1000, step: 10, unit: "px" },
     ...OFFSET_CONTROLS,
   ],
   Component: TagMismatch,

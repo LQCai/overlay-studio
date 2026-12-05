@@ -192,6 +192,7 @@ function FlowRiver({ params, playToken }: EffectProps<FlowRiverParams>) {
       op={op}
       ty={ty}
       segs={segs}
+      growP={outCubic(pzProg(ts, 0.05, 0.95))}
     >
       {/* 未走到的部分:虚线轮廓 */}
       {ghosts.map((d, i) =>
@@ -317,6 +318,7 @@ export const flowRiverDef: EffectDef<FlowRiverParams> = {
     capAt: "",
     caption: "前因 · 后果",
     accent: "yellow",
+    width: 0,
     ...OFFSET_DEFAULTS,
   },
   controls: [
@@ -340,6 +342,7 @@ export const flowRiverDef: EffectDef<FlowRiverParams> = {
     { key: "caption", label: "底部说明(· 分隔,末段随断流出现)", type: "text" },
     { key: "capAt", label: "说明末段的卡点秒(空 = 断流时刻)", type: "text" },
     { key: "accent", label: "强调色", type: "select", options: ACCENT_OPTIONS },
+    { key: "width", label: "目标宽度(px,配 focus-card 展开用;0 = 默认)", type: "range", min: 260, max: 1000, step: 10, unit: "px" },
     ...OFFSET_CONTROLS,
   ],
   Component: FlowRiver,

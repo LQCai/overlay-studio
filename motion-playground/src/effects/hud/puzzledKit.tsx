@@ -53,6 +53,8 @@ export interface PzBaseParams {
   /** 底部说明,· 分隔,≤2 段;末段随高潮出现并强调 */
   caption: string;
   accent: string;
+  /** 目标宽度(px,默认用组件 W0):配 focus-card 运镜时给一个更大的值,让人物缩进小框后卡片展开 */
+  width?: number;
   offsetX?: number;
   offsetY?: number;
   __t?: number;
@@ -375,6 +377,43 @@ export function XGlyph({
   );
 }
 
+/** 对勾:和 ✕ / ? 同款双层描边,给「已完成」的动作用 */
+export function CheckGlyph({
+  x,
+  y,
+  sc = 1,
+  draw = 1,
+  color,
+}: {
+  x: number;
+  y: number;
+  sc?: number;
+  draw?: number;
+  color: string;
+}) {
+  const d = "M-18 2 L-5 15 L19 -13";
+  const stroke = (c: string, w: number, k: number) =>
+    k > 0 ? (
+      <path
+        d={d}
+        pathLength={1}
+        strokeDasharray="1 1"
+        strokeDashoffset={f1(1 - k)}
+        fill="none"
+        stroke={c}
+        strokeWidth={w}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    ) : null;
+  return (
+    <g transform={`translate(${f1(x)} ${f1(y)}) scale(${sc.toFixed(3)})`}>
+      {stroke(PZ_OUTLINE, 22, clamp01(draw * 1.4))}
+      {stroke(color, 13, clamp01(draw * 1.4 - 0.25))}
+    </g>
+  );
+}
+
 /** 高潮符号落点周围的三道迸发短线 */
 export function Burst({ x, y, p, color }: { x: number; y: number; p: number; color: string }) {
   if (p <= 0 || p >= 1) return null;
@@ -453,11 +492,28 @@ export interface PzPlateProps {
   /** 眉标出现进度 */
   kickerP?: number;
   segs: CapSeg[];
+  /** 宽度展开进度(0→1):focus-card 片段里从默认宽长到 params.width */
+  growP?: number;
+  /** 视窗里那枚居中圆盘:多格/多主体的构图关掉,自己画 */
+  disc?: boolean;
   children: ReactNode;
 }
 
 /** 暗底小卡:眉标 + 圆角插画视窗 + 底部说明 */
-export function PzPlate({ params, W0, W_MIN = 260, vbW, vbH, op, ty, kickerP = 1, segs, children }: PzPlateProps) {
+export function PzPlate({
+  params,
+  W0,
+  W_MIN = 260,
+  vbW,
+  vbH,
+  op,
+  ty,
+  kickerP = 1,
+  segs,
+  growP = 1,
+  disc: showDisc = true,
+  children,
+}: PzPlateProps) {
   const stageG = useStageGeom();
   const uid = useId().replace(/[^\w-]/g, "");
   const { position, accent, theme } = params;
@@ -476,9 +532,16 @@ export function PzPlate({ params, W0, W_MIN = 260, vbW, vbH, op, ty, kickerP = 1
   const kicker = String(params.kicker ?? "").trim();
 
   const sc = (Number(extra.scale) || 1) * (Number(extra.__scale) || 1);
-  const W = Math.round(Math.min(W0, Math.max(W_MIN, plateMaxWidth(stageG, position, sc, params.offsetX ?? 0))));
+  const maxW = plateMaxWidth(stageG, position, sc, params.offsetX ?? 0);
+  const baseW = Math.min(W0, Math.max(W_MIN, maxW));
+  const targetW = Math.min(Math.round(Number(params.width) || W0), Math.max(W_MIN, maxW));
+  const grow = typeof growP === "number" ? clamp01(growP) : 1;
+  const W = Math.round(baseW + (targetW - baseW) * grow);
   const innerW = W - PZ_PAD * 2;
   const innerH = Math.round((innerW * vbH) / vbW);
+  // 宽卡(配 focus-card 运镜展开时)的说明跟着长大,不然 780px 卡上还是 16px 小字
+  const capFont = Math.max(16, Math.min(22, Math.round(W / 34)));
+  const kickerFont = Math.max(12, Math.min(16, Math.round(W / 48)));
 
   const accentText = light
     ? { color: ink, background: `linear-gradient(transparent 58%, ${acc}8C 58%)`, padding: "0 2px" }
@@ -515,7 +578,7 @@ export function PzPlate({ params, W0, W_MIN = 260, vbW, vbH, op, ty, kickerP = 1
               display: "flex",
               alignItems: "center",
               gap: 8,
-              fontSize: 12,
+              fontSize: kickerFont,
               fontWeight: 700,
               lineHeight: 1,
               letterSpacing: "0.2em",
@@ -552,7 +615,9 @@ export function PzPlate({ params, W0, W_MIN = 260, vbW, vbH, op, ty, kickerP = 1
           </defs>
           <rect width={vbW} height={vbH} rx={14} fill={winFill} stroke={winLine} />
           <g clipPath={`url(#${uid}-win)`}>
-            <circle cx={vbW / 2} cy={vbH * 0.5} r={Math.min(vbW, vbH) * 0.38} fill={disc} />
+            {showDisc && (
+              <circle cx={vbW / 2} cy={vbH * 0.5} r={Math.min(vbW, vbH) * 0.38} fill={disc} />
+            )}
             {children}
           </g>
         </svg>
@@ -564,7 +629,7 @@ export function PzPlate({ params, W0, W_MIN = 260, vbW, vbH, op, ty, kickerP = 1
               display: "flex",
               flexWrap: "wrap",
               alignItems: "baseline",
-              fontSize: 16,
+              fontSize: capFont,
               fontWeight: 700,
               lineHeight: 1.35,
               color: ink,

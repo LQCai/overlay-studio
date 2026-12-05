@@ -158,6 +158,7 @@ function BubbleWall({ params, playToken }: EffectProps<BubbleWallParams>) {
       op={groupIn * cOut}
       ty={10 * (1 - groupIn) + 6 * (1 - cOut)}
       segs={segs}
+      growP={outCubic(pzProg(ts, 0.05, 0.95))}
     >
       {/* 聊天气泡:一列,逐个熄成虚线空壳 */}
       {msgs.map((_, i) => {
@@ -236,6 +237,7 @@ export const bubbleWallDef: EffectDef<BubbleWallParams> = {
     unit: "条",
     caption: "还有人问 · 归零",
     accent: "yellow",
+    width: 0,
     ...OFFSET_DEFAULTS,
   },
   controls: [
@@ -255,6 +257,7 @@ export const bubbleWallDef: EffectDef<BubbleWallParams> = {
     { key: "unit", label: "计数单位", type: "text" },
     { key: "caption", label: "底部说明(· 分隔,末段随归零出现)", type: "text" },
     { key: "accent", label: "强调色", type: "select", options: ACCENT_OPTIONS },
+    { key: "width", label: "目标宽度(px,配 focus-card 展开用;0 = 默认)", type: "range", min: 260, max: 1000, step: 10, unit: "px" },
     ...OFFSET_CONTROLS,
   ],
   Component: BubbleWall,

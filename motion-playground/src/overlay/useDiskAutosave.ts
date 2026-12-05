@@ -24,7 +24,10 @@ export function useDiskAutosave(doc: OverlayDoc | null, dir: string, ready: bool
       } catch (error) {
         if (key === lastQueued.current) {
           lastQueued.current = "";
-          setStatus("工程文件保存失败：" + String(error));
+          const msg = String(error);
+          setStatus(msg.includes("工程编号与文件夹不一致")
+            ? "工程编号与工作区不一致，未保存。请用「作为新工程打开」重新导入，或从工程列表打开正确工程。"
+            : "工程文件保存失败：" + msg);
         }
       }
     });

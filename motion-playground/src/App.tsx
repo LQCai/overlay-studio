@@ -167,6 +167,7 @@ export default function App() {
   // ---- 自动保存:编排随手存进浏览器,下次打开自动恢复 ----
   const [ready,setReady] = useState(false);
   const [restoreWarning,setRestoreWarning] = useState('');
+  const [restoreBlocked,setRestoreBlocked] = useState(false);
   const [saveOpen,setSaveOpen] = useState(false);
   const [workspacePath, setWorkspacePath] = useState('');
   const [projectList, setProjectList] = useState<WorkspaceMeta[]>([]);
@@ -287,11 +288,15 @@ export default function App() {
     };
   }, []);
 
-  const restoreStored = (raw: string) => {
+  const restoreStored = (raw: string, expectedId?: string) => {
     const saved = JSON.parse(raw);
     const {doc, error, dropped} = parseOverlay(saved);
-    if (!doc || dropped?.length) throw Error(error || '存档中存在无法识别的卡片');
-    doc.projectId ||= crypto.randomUUID();
+    if (!doc) throw Error(error || '存档无法读取');
+    // 以工程工作区为准对齐编号,避免存档自带旧 id 导致自动保存写错目录
+    doc.projectId = expectedId || doc.projectId || crypto.randomUUID();
+    if (dropped?.length) {
+      setRestoreWarning(`存档里有 ${dropped.length} 种卡片认不出,已跳过;其余内容已恢复,原存档保留。`);
+    }
     setOverlay(doc);
     originRef.current = doc.reviewOrigin ?? saved.origin ?? null;
     setSrt(doc.srt ?? null);
@@ -312,13 +317,14 @@ export default function App() {
     } catch { /* privacy */ }
     await activateProject(projectId);
     setRestoreWarning('');
+    setRestoreBlocked(false);
     if (opts?.skipRestore) return;
     let loaded = false;
     if (preferDisk) {
       try {
         const doc = await loadAutosaveDoc(projectId);
         if (doc) {
-          restoreStored(JSON.stringify(doc));
+          restoreStored(JSON.stringify(doc), projectId);
           loaded = true;
         }
       } catch { /* fall back to browser */ }
@@ -326,9 +332,10 @@ export default function App() {
     if (!loaded) {
       try {
         const raw = localStorage.getItem(autosaveStorageKey(projectId));
-        if (raw) restoreStored(raw);
+        if (raw) restoreStored(raw, projectId);
       } catch {
-        setRestoreWarning('当前自动存档无法读取，原存档已保留。');
+        setRestoreBlocked(true);
+        setRestoreWarning('当前自动存档无法读取，原存档已保留。可点「继续编辑」从空白开始，或点「下载原存档」留底。');
       }
     }
   };
@@ -436,7 +443,7 @@ export default function App() {
           const blob = legacy?.overlay ?? legacy;
           const created = await ensureProject(blob?.projectId, blob?.projectName || '未命名工程');
           await applyWorkspace(created.meta.projectId, created.dir, false);
-          restoreStored(legacyRaw);
+          restoreStored(legacyRaw, created.meta.projectId);
           setScreen("studio");
         } else if (resolved) {
           await applyWorkspace(resolved.projectId, resolved.path, true);
@@ -452,13 +459,14 @@ export default function App() {
           } else {
             const created = await ensureProject(blob?.projectId, blob?.projectName || '未命名工程');
             await applyWorkspace(created.meta.projectId, created.dir, false);
-            restoreStored(legacyRaw);
+            restoreStored(legacyRaw, created.meta.projectId);
           }
           setScreen("studio");
         }
         // 真的没有工程就留在首页,不再自作主张建一个「未命名工程」。
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e);
+        setRestoreBlocked(true);
         setRestoreWarning('工程工作区初始化失败：' + msg);
         try {
           const raw = localStorage.getItem(AUTOSAVE_KEY);
@@ -490,7 +498,7 @@ export default function App() {
     ...projectDocument(overlay, srt, videoUrl, originRef.current), videoScale, fxScale, animSpeed,
   } : null, [overlay,srt,videoUrl,videoScale,fxScale,animSpeed]);
   const snapshot = useMemo(() => documentToSave ? {overlay:documentToSave} : null,[documentToSave]);
-  const canAutosave = ready && autosaveOwner && !restoreWarning;
+  const canAutosave = ready && autosaveOwner && !restoreBlocked;
   const savesDir = workspacePath
     ? `${workspacePath.replace(/[\\/]+$/, "")}\\saves`
     : "";
@@ -718,13 +726,31 @@ export default function App() {
     } catch(e) { alert('打开工程失败：' + String(e)); }
   };
   const handleImportJson = (file: File | null) => importOverlayFile(file, false);
-  const applyImported = (result: ReturnType<typeof parseOverlay>, keepMedia: boolean) => {
+  const applyImported = async (result: ReturnType<typeof parseOverlay>, keepMedia: boolean) => {
     const {doc,dropped} = result;
     if (!doc) return;
     projectEpoch.current++;
     pushHistory(true);
     camClearedRef.current = false;
-    doc.projectId ||= crypto.randomUUID();
+    let newWorkspaceDir = '';
+    if (keepMedia) {
+      // 「保留当前字幕和视频」/向导导入/空工程直接导入:一律沿用当前工程编号,
+      // 绝不能被 JSON 自带的 id(或缺失 id 现编的随机号)拐到别的工程目录。
+      doc.projectId = overlay?.projectId || doc.projectId || crypto.randomUUID();
+    } else {
+      // 「作为新工程打开」:真正建一个新工作区并切过去,而不是只换一个 id。
+      // 否则自动保存会拿新 id 往旧目录写,服务端校验失败,刷新就丢编排。
+      doc.projectId = doc.projectId || crypto.randomUUID();
+      try {
+        const created = await ensureProject(doc.projectId, doc.projectName || '导入工程');
+        newWorkspaceDir = created.dir;
+        await applyWorkspace(created.meta.projectId, created.dir, false, {skipRestore:true});
+        await refreshProjectList();
+      } catch (e) {
+        alert('新建工程工作区失败：' + String(e));
+        return;
+      }
+    }
     setSrt(doc.srt ?? (keepMedia ? srt : null));
     setVideoUrl(doc.previewVideo ?? (keepMedia ? videoUrl : null));
     if (doc.previewVideo !== videoUrl && !(keepMedia && !doc.previewVideo)) setVideoDur(0);
@@ -732,6 +758,13 @@ export default function App() {
     setOverlay(doc);
     setPendingImport(null);
     originRef.current = doc.reviewOrigin ?? structuredClone(doc);
+    // 新工作区刚建好就落一份,别等 800ms 防抖;否则导入后立刻刷新会读到空存档。
+    if (newWorkspaceDir) {
+      const srtFromDoc = Array.isArray(doc.srt) ? doc.srt : null;
+      const previewFromDoc = typeof doc.previewVideo === 'string' ? doc.previewVideo : null;
+      const snapshotDoc = projectDocument(doc, srtFromDoc, previewFromDoc, originRef.current);
+      void saveProjectFile("autosave", newWorkspaceDir, snapshotDoc).catch(() => {});
+    }
     setSelCardId(doc.cards[0]?.id ?? null);
     setTab("edit");
     seek(0);
@@ -1285,10 +1318,10 @@ export default function App() {
       </Suspense>
       {restoreWarning && <div className="project-warning" role="alert">{restoreWarning}
         <button onClick={()=>{try {const raw=localStorage.getItem(autosaveBackupKey(overlay?.projectId)); if(!raw) throw Error('没有上一份备份');
-          restoreStored(raw); setRestoreWarning('');} catch(e){alert(String(e));}}}>恢复上一份备份</button>
+          restoreStored(raw, overlay?.projectId); setRestoreWarning(''); setRestoreBlocked(false);} catch(e){alert(String(e));}}}>恢复上一份备份</button>
         <button onClick={()=>{const raw=localStorage.getItem(autosaveStorageKey(overlay?.projectId)); if(raw){const url=URL.createObjectURL(new Blob([raw]));
           const a=document.createElement('a');a.href=url;a.download='工程恢复副本.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}}}>下载原存档</button>
-        <button onClick={()=>setRestoreWarning('')}>继续编辑</button></div>}
+        <button onClick={()=>{setRestoreBlocked(false);setRestoreWarning('');}}>继续编辑</button></div>}
       <TopBar
         tab={tab}
         onTab={setTab}

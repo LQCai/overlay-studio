@@ -27,6 +27,8 @@ import { entityChipsDef } from "./hud/EntityChips";
 import { pinBoardDef } from "./hud/PinBoard";
 import { flowLineDef } from "./hud/FlowLine";
 import { bubbleZeroDef } from "./hud/BubbleZero";
+import { bubbleWallDef } from "./hud/BubbleWall";
+import { flowRiverDef } from "./hud/FlowRiver";
 import { growthBarsDef } from "./hud/narrative/GrowthBars";
 import { donutSplitDef } from "./hud/narrative/DonutSplit";
 import { waterfallBridgeDef } from "./hud/narrative/WaterfallBridge";
@@ -53,7 +55,7 @@ export const EFFECT_GROUPS: EffectGroup[] = [
   },
   {
     title: "数据指标",
-    effects: [ringMetricDef, odometerDef, bubbleZeroDef, rankBarsDef, growthCurveDef, growthBarsDef, donutSplitDef, waterfallBridgeDef, radarProfileDef, waffleFillDef],
+    effects: [ringMetricDef, odometerDef, bubbleZeroDef, bubbleWallDef, flowRiverDef, rankBarsDef, growthCurveDef, growthBarsDef, donutSplitDef, waterfallBridgeDef, radarProfileDef, waffleFillDef],
   },
   {
     title: "对比取舍",

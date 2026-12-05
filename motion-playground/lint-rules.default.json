@@ -6,5 +6,7 @@
   "scaleTiers": [],
   "scaleTolerance": 0.06,
   "warnCaptionTrack": true,
-  "warnDecimalPercent": true
+  "warnDecimalPercent": true,
+  "minFocusDur": 8,
+  "minFocusBridge": 4
 }

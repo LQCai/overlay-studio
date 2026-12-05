@@ -35,6 +35,14 @@ export interface LintConfig {
   warnCaptionTrack: boolean;
   /** 文案里出现精确小数百分比时提醒口语化取整 */
   warnDecimalPercent: boolean;
+  /** focus-card 最短时长(秒)。0 = 不检查。短于这个值,缩进还没站稳就会拉回满屏 */
+  minFocusDur: number;
+  /**
+   * 相邻两张 focus 之间,满屏至少要稳定停留的秒数。0 = 不检查。
+   * 上一张在 end 前 0.3s 已经回到满屏,下一张开场 0.05s 后开始缩进,
+   * 稳定停留 ≈ next.start - prev.end + 0.35。
+   */
+  minFocusBridge: number;
 }
 
 export const LINT_DEFAULTS: LintConfig = {
@@ -46,6 +54,8 @@ export const LINT_DEFAULTS: LintConfig = {
   scaleTolerance: 0.06,
   warnCaptionTrack: true,
   warnDecimalPercent: true,
+  minFocusDur: 8,
+  minFocusBridge: 4,
 };
 
 export function mergeLintConfig(...parts: (Partial<LintConfig> | null | undefined)[]): LintConfig {
@@ -125,6 +135,58 @@ function actionTimes(card: OverlayCard): number[] {
   }
 
   return out.filter((v) => v >= card.start - 0.01 && v <= card.end + 0.01);
+}
+
+/**
+ * 上一张 focus 拉回满屏之后、下一张开始缩进之前,满屏真正停住的秒数。
+ * 几何见 focusCardTimes:回满屏在卡片 end 前 0.3s 走完,下一张 0.05s 后才开始缩。
+ */
+function focusBridgeStable(prevEnd: number, nextStart: number): number {
+  return nextStart - prevEnd + 0.35;
+}
+
+function lintFocusYoyo(
+  cards: OverlayCard[],
+  cfg: LintConfig,
+  push: (i: LintIssue) => void,
+) {
+  if (!(cfg.minFocusDur > 0) && !(cfg.minFocusBridge > 0)) return;
+  const focuses = cards
+    .filter((c) => c.kind === "focus-card")
+    .slice()
+    .sort((a, b) => a.start - b.start || a.end - b.end);
+
+  if (cfg.minFocusDur > 0) {
+    for (const c of focuses) {
+      if (ruleOff(c, "focus-yoyo")) continue;
+      const dur = c.end - c.start;
+      if (dur >= cfg.minFocusDur) continue;
+      push({
+        level: "warn",
+        cardId: c.id,
+        rule: "focus-yoyo",
+        message: `「${c.id}」只有 ${dur.toFixed(1)}s（短于 ${cfg.minFocusDur}s）。focus 要先花约 1 秒从满屏缩进，结束前再拉回满屏，太短就站不稳——并进前后的 focus，不要单独开一张`,
+      });
+    }
+  }
+
+  if (cfg.minFocusBridge > 0) {
+    for (let i = 1; i < focuses.length; i++) {
+      const prev = focuses[i - 1];
+      const next = focuses[i];
+      if (ruleOff(next, "focus-yoyo")) continue;
+      const stable = focusBridgeStable(prev.end, next.start);
+      if (stable >= cfg.minFocusBridge) continue;
+      const stayed = Math.max(0, stable).toFixed(1);
+      push({
+        level: "warn",
+        cardId: next.id,
+        at: prev.end,
+        rule: "focus-yoyo",
+        message: `「${prev.id}」在 ${prev.end.toFixed(1)}s 拉回满屏后，「${next.id}」${next.start.toFixed(1)}s 又缩进去，满屏只停了 ${stayed}s（短于 ${cfg.minFocusBridge}s）。中间没有一段站得住的口播就合并成一张 focus；真要回满屏，至少停 ${cfg.minFocusBridge}s`,
+      });
+    }
+  }
 }
 
 /** 检查一份已解析的 overlay 文档 */
@@ -268,6 +330,10 @@ export function lintOverlay(
       }
     }
   }
+
+  // warn: focus 运镜来回切。每张 focus 都会自己从满屏缩进、结束前再拉回满屏,
+  // 两张接太近就是「刚全屏 → 立刻缩进 → 立刻又全屏」。
+  lintFocusYoyo(cards, cfg, push);
 
   // warn: 长时间无新动作(卡进场和板内行点亮都算动作)
   if (cards.length && cfg.maxQuietGap > 0) {

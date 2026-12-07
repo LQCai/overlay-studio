@@ -15,8 +15,9 @@ import { clamp01, inCubic, lerp, outBack, outCubic, springAt } from "./narrative
  *   暗底小卡 + 扁平实色插画(不描边) + 双层描边的高潮符号 + 底部两段说明(末段随高潮出现)
  *   + 强调色只给「结果」+ 卡内不加光晕。
  *
- * 插画里的人物是同一副骨架(大头半身),换毛衣/发色就是另一个人;道具符合物理
- * (人物举着的手机朝观众那面是背面)。所有画面都是时间 t 的纯函数,不用 CSS transition。
+ * 插画里的人物是同一副骨架(熊猫帽 + 圆眼镜 + 围巾外套的大头半身),换外套/围巾配色
+ * 就是另一个人;道具符合物理(人物举着的手机朝观众那面是背面)。所有画面都是时间 t
+ * 的纯函数,不用 CSS transition。
  */
 
 export const PZ_FONT = '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
@@ -28,15 +29,23 @@ export const PZ_OUT = 0.35;
 
 /** 人物用实色块,亮暗底共用一套 */
 export const PZC = {
-  skin: "#F7D7C0",
-  skinShade: "#F2CDB2",
-  neck: "#E6B99B",
-  hair: "#3A2A22",
-  sweater: "#55658C",
-  sleeve: "#4A5A80",
+  skin: "#F6CDBB",
+  skinShade: "#EDB7A3",
+  neck: "#E3A892",
+  hair: "#1B1B22",
+  /** 外套;袖口暗部沿用 sleeve 这个键(ActionTriple 的手也取它) */
+  coat: "#4A3733",
+  sleeve: "#3B2B28",
+  scarf: "#6E8FA8",
+  scarfShade: "#5A7A94",
+  hood: "#FFFFFF",
+  hoodShade: "#E3ECF3",
+  panda: "#1B1E24",
+  glasses: "#E9B93C",
   eye: "#1F1D24",
-  mouth: "#7A3E33",
-  blush: "#FF8A7A",
+  mouth: "#8A4A44",
+  nose: "#E8897F",
+  blush: "#F0908A",
   phone: "#262832",
   lens: "#363944",
   sweat: "#A8D8FF",
@@ -138,30 +147,35 @@ export interface PersonProps {
   browR?: number[];
   mouth?: number[];
   hold?: "phone" | "thermos" | "cup" | "none";
-  hair?: string;
-  sweater?: string;
-  sleeve?: string;
+  /** 外套 / 袖口暗部 / 围巾:换配色就是另一个人 */
+  coat?: string;
+  coatShade?: string;
+  scarf?: string;
+  scarfShade?: string;
   /** 汗滴缩放(0 = 不画)与下滑距离 */
   sweat?: number;
   sweatY?: number;
+  sweatOp?: number;
   phoneY?: number;
+  /** 躯干呼吸缩放(1 = 静止) */
+  breath?: number;
   /** 整体再缩放(退场用,以脚底为原点) */
   sc?: number;
   op?: number;
 }
 
-/** 表情关键帧:平静 → 琢磨 → 起疑 → 问号 */
+/** 表情关键帧:平静 → 琢磨 → 起疑 → 问号(落在刘海和镜框之间) */
 export const BROW_L: number[][] = [
-  [106, 108, 117, 103, 128, 106],
-  [106, 102, 117, 95, 128, 100],
-  [106, 103, 117, 96, 128, 101],
-  [106, 99, 117, 91, 128, 97],
+  [106, 106, 117, 101, 128, 104],
+  [106, 100, 117, 93, 128, 98],
+  [106, 101, 117, 94, 128, 99],
+  [106, 97, 117, 89, 128, 95],
 ];
 export const BROW_R: number[][] = [
-  [152, 106, 163, 103, 174, 108],
-  [152, 111, 163, 109, 174, 106],
-  [152, 112, 163, 110, 174, 107],
-  [152, 103, 163, 97, 174, 101],
+  [152, 104, 163, 101, 174, 106],
+  [152, 108, 163, 106, 174, 103],
+  [152, 109, 163, 107, 174, 104],
+  [152, 101, 163, 95, 174, 99],
 ];
 export const MOUTH: number[][] = [
   [130, 151, 135, 156, 140, 156, 145, 156, 150, 151],
@@ -184,13 +198,19 @@ const browD = (a: number[]) => `M${f1(a[0])} ${f1(a[1])} Q${f1(a[2])} ${f1(a[3])
 const mouthD = (a: number[]) =>
   `M${f1(a[0])} ${f1(a[1])} Q${f1(a[2])} ${f1(a[3])} ${f1(a[4])} ${f1(a[5])} Q${f1(a[6])} ${f1(a[7])} ${f1(a[8])} ${f1(a[9])}`;
 
+/** 帽兜左侧的暗部:外弧贴着帽身,内弧半径更大所以鼓得更少,两弧之间就是月牙 */
+const HOOD_SHADE = "M84.8 54.8 A78 78 0 0 0 84.8 165.2 A130 130 0 0 1 84.8 54.8 Z";
+/** 白帽兜在浅色底上会糊成一片,描一圈极淡的边把轮廓勾出来 */
+const HOOD_EDGE = "rgba(27,30,36,0.14)";
+
 export function Person(p: PersonProps) {
   const s = p.s ?? 1;
   const ax = p.x ?? 140;
   const ay = p.y ?? 262;
-  const hair = p.hair ?? PZC.hair;
-  const sw = p.sweater ?? PZC.sweater;
-  const sl = p.sleeve ?? PZC.sleeve;
+  const coat = p.coat ?? PZC.coat;
+  const coatShade = p.coatShade ?? PZC.sleeve;
+  const scarf = p.scarf ?? PZC.scarf;
+  const scarfShade = p.scarfShade ?? PZC.scarfShade;
   const tilt = p.tilt ?? 0;
   const gx = p.gx ?? 0;
   const gy = p.gy ?? 0;
@@ -200,6 +220,7 @@ export function Person(p: PersonProps) {
   const mo = p.mouth ?? MOUTH[0];
   const hold = p.hold ?? "phone";
   const sc = p.sc ?? 1;
+  const headTf = `rotate(${f1(tilt)} 140 172)`;
   const hands = (
     <>
       <rect x={101} y={216} width={26} height={32} rx={12} fill={PZC.skinShade} />
@@ -233,8 +254,12 @@ export function Person(p: PersonProps) {
       </g>
     );
   }
+  // 汗滴落在帽兜外侧:浅蓝压在白帽子上看不见
   const sweat = (p.sweat ?? 0) > 0 && (
-    <g transform={`translate(82 ${f1(80 + (p.sweatY ?? 0))}) scale(${f1(p.sweat ?? 0)})`}>
+    <g
+      transform={`translate(50 ${f1(88 + (p.sweatY ?? 0))}) scale(${f1(p.sweat ?? 0)})`}
+      opacity={p.sweatOp ?? 1}
+    >
       <path d="M0 -9 C3.5 -3.5 6.5 0 6.5 3.5 A6.5 6.5 0 0 1 -6.5 3.5 C-6.5 0 -3.5 -3.5 0 -9 Z" fill={PZC.sweat} />
       <circle cx={-2} cy={2.5} r={1.6} fill="#fff" opacity={0.85} />
     </g>
@@ -244,28 +269,66 @@ export function Person(p: PersonProps) {
       transform={`translate(${f1(ax - 140 * s)} ${f1(ay - 262 * s)}) scale(${f1(s * sc)})`}
       opacity={p.op ?? 1}
     >
-      <path d="M54 262 L57 228 C60 201 94 188 140 188 C186 188 220 201 223 228 L226 262 Z" fill={sw} />
-      <path d="M122 189 Q140 204 158 189" fill="none" stroke="rgba(0,0,0,0.2)" strokeWidth={3} strokeLinecap="round" />
-      <rect x={127} y={156} width={26} height={36} rx={10} fill={PZC.neck} />
-      <g transform={`rotate(${f1(tilt)} 140 172)`}>
-        <circle cx={86} cy={124} r={10} fill={PZC.skinShade} />
-        <circle cx={194} cy={124} r={10} fill={PZC.skinShade} />
-        <circle cx={140} cy={118} r={56} fill={PZC.skin} />
+      {/* 帽兜后片:耳朵、帽身、熊猫脸 */}
+      <g transform={headTf}>
+        <circle cx={92} cy={52} r={24} fill={PZC.panda} />
+        <circle cx={188} cy={52} r={24} fill={PZC.panda} />
+        <ellipse cx={140} cy={110} rx={78} ry={78} fill={PZC.hood} stroke={HOOD_EDGE} strokeWidth={1.4} />
+        <path d={HOOD_SHADE} fill={PZC.hoodShade} />
+        <ellipse cx={140} cy={128} rx={61} ry={55} fill={PZC.hoodShade} />
+        <ellipse cx={106} cy={58} rx={20} ry={14} transform="rotate(-28 106 58)" fill={PZC.panda} />
+        <ellipse cx={174} cy={58} rx={20} ry={14} transform="rotate(28 174 58)" fill={PZC.panda} />
+        <ellipse cx={140} cy={70} rx={9} ry={6} fill={PZC.panda} />
+      </g>
+
+      {/* 躯干:外套 + 围巾,跟着呼吸一起缩放 */}
+      <g transform={`translate(140 262) scale(1 ${f1(p.breath ?? 1)}) translate(-140 -262)`}>
+        <path d="M54 262 L57 228 C60 201 94 188 140 188 C186 188 220 201 223 228 L226 262 Z" fill={coat} />
+        <rect x={127} y={156} width={26} height={36} rx={10} fill={PZC.neck} />
+        <path d="M92 184 C92 166 188 166 188 184 C188 202 166 212 140 212 C114 212 92 202 92 184 Z" fill={scarf} />
         <path
-          d="M84 124 C78 80 106 54 142 54 C181 54 205 82 197 122 C193 104 185 94 172 86 C158 96 126 98 100 94 C93 102 88 112 84 124 Z"
-          fill={hair}
+          d="M104 188 C118 200 162 200 176 188"
+          fill="none"
+          stroke={scarfShade}
+          strokeWidth={3}
+          strokeLinecap="round"
         />
-        <path d="M112 66 Q128 59 148 60" fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth={4} strokeLinecap="round" />
-        <path d={browD(bl)} fill="none" stroke={hair} strokeWidth={5} strokeLinecap="round" />
-        <path d={browD(br)} fill="none" stroke={hair} strokeWidth={5} strokeLinecap="round" />
+        <path d="M150 198 L184 198 L180 244 L154 244 Z" fill={scarf} />
+        <path
+          d="M159 234 v9 M167 234 v9 M175 234 v9"
+          fill="none"
+          stroke={scarfShade}
+          strokeWidth={2.4}
+          strokeLinecap="round"
+        />
+      </g>
+
+      {/* 脸:头发、皮肤、刘海、五官、帽球 */}
+      <g transform={headTf}>
+        <ellipse cx={140} cy={126} rx={57} ry={48} fill={PZC.hair} />
+        <ellipse cx={140} cy={131} rx={48} ry={46} fill={PZC.skin} />
+        <path
+          d="M90 128 C88 96 108 78 140 78 C172 78 192 96 190 128 C188 108 178 94 166 90 C152 86 128 86 114 90 C102 94 92 108 90 128 Z"
+          fill={PZC.hair}
+        />
+        <g fill="none" stroke={PZC.glasses} strokeWidth={3.4} strokeLinecap="round">
+          <circle cx={118} cy={131} r={18} />
+          <circle cx={162} cy={131} r={18} />
+          <path d="M136 128 Q140 125 144 128" />
+          <path d="M100 128 L94 125" />
+          <path d="M180 128 L186 125" />
+        </g>
+        <path d={browD(bl)} fill="none" stroke={PZC.hair} strokeWidth={4.6} strokeLinecap="round" />
+        <path d={browD(br)} fill="none" stroke={PZC.hair} strokeWidth={4.6} strokeLinecap="round" />
         {[118, 162].map((x) => (
           <g key={x} transform={`translate(${f1(x + gx)} ${f1(128 + gy)}) scale(1 ${f1(es)})`}>
-            <ellipse rx={5.6} ry={6.6} fill={PZC.eye} />
-            <circle cx={1.8} cy={-2.2} r={1.7} fill="#fff" />
+            <ellipse rx={6} ry={7.4} fill={PZC.eye} />
+            <circle cx={2} cy={-2.4} r={1.9} fill="#fff" />
           </g>
         ))}
-        <ellipse cx={104} cy={145} rx={9} ry={6} fill={PZC.blush} opacity={0.32} />
-        <ellipse cx={176} cy={145} rx={9} ry={6} fill={PZC.blush} opacity={0.32} />
+        <ellipse cx={104} cy={152} rx={9} ry={6} fill={PZC.blush} opacity={0.4} />
+        <ellipse cx={176} cy={152} rx={9} ry={6} fill={PZC.blush} opacity={0.4} />
+        <ellipse cx={140} cy={142} rx={4} ry={3} fill={PZC.nose} />
         <path
           d={mouthD(mo)}
           fill="none"
@@ -274,10 +337,14 @@ export function Person(p: PersonProps) {
           strokeLinecap="round"
           strokeLinejoin="round"
         />
+        <path d="M74 150 C70 168 74 184 84 192" fill="none" stroke={HOOD_EDGE} strokeWidth={8.4} strokeLinecap="round" />
+        <path d="M74 150 C70 168 74 184 84 192" fill="none" stroke={PZC.hood} strokeWidth={6} strokeLinecap="round" />
+        <circle cx={86} cy={198} r={14} fill={PZC.hood} stroke={HOOD_EDGE} strokeWidth={1.4} />
         {sweat}
       </g>
-      <path d="M72 230 C80 246 98 246 112 236" fill="none" stroke={sl} strokeWidth={24} strokeLinecap="round" />
-      <path d="M208 230 C200 246 182 246 168 236" fill="none" stroke={sl} strokeWidth={24} strokeLinecap="round" />
+
+      <path d="M72 230 C80 246 98 246 112 236" fill="none" stroke={coatShade} strokeWidth={24} strokeLinecap="round" />
+      <path d="M208 230 C200 246 182 246 168 236" fill="none" stroke={coatShade} strokeWidth={24} strokeLinecap="round" />
       {prop}
       {hold !== "none" && hands}
     </g>

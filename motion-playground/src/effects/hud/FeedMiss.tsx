@@ -257,9 +257,6 @@ function FeedMiss({ params, playToken }: EffectProps<FeedMissParams>) {
         y={274}
         s={0.96}
         hold="phone"
-        hair="#5A3A2A"
-        sweater="#7E9179"
-        sleeve="#6B7E67"
         tilt={-4 - 2 * s1 + 3 * s2 + shake}
         gx={-5 + 1.5 * s2}
         gy={2 + 2 * s1}

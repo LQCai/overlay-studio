@@ -183,9 +183,9 @@ function BubbleWall({ params, playToken }: EffectProps<BubbleWallParams>) {
 
       {/* 人物:低头看手机,归零时皱眉冒汗 */}
       <Person
-        x={126}
+        x={108}
         y={250}
-        s={0.86}
+        s={0.8}
         hold="phone"
         tilt={4 - 7 * sad}
         gx={2 * sad}

@@ -4,7 +4,7 @@ import type { EffectDef, EffectProps } from "../types";
 import { useCardElapsed, usePlateSpeed } from "./useTimelineTime";
 import { useStageGeom } from "../../overlay/StageContext";
 import { plateMaxWidth } from "./stageLayout";
-import { pzFullTop, pzFullWidth, pzPad } from "./puzzledKit";
+import { pzFullTop, pzFullWidth, pzPad, BROW_L, BROW_R, MOUTH, PZC, Person, pose } from "./puzzledKit";
 import {
   ACCENT_OPTIONS,
   ACCENT_SWATCH,
@@ -14,7 +14,7 @@ import {
   offsetVars,
   THEME_OPTIONS,
 } from "./accent";
-import { clamp01, inCubic, lerp, outBack, outCubic, springAt } from "./narrative/kit";
+import { clamp01, inCubic, outBack, outCubic, springAt } from "./narrative/kit";
 
 export interface PhonePuzzledParams {
   theme: "dark" | "light";
@@ -49,23 +49,6 @@ const VB_H = 260;
 const FONT = '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
 const OUTLINE = "#141418";
 
-/** 人物用实色块,亮暗底共用一套 */
-const C = {
-  skin: "#F7D7C0",
-  skinShade: "#F2CDB2",
-  neck: "#E6B99B",
-  hair: "#3A2A22",
-  sweater: "#55658C",
-  sleeve: "#4A5A80",
-  eye: "#1F1D24",
-  mouth: "#7A3E33",
-  blush: "#FF8A7A",
-  phone: "#262832",
-  lens: "#363944",
-  sweat: "#A8D8FF",
-  dot: "#2A2A33",
-};
-
 /** 问号中心线;圆点另画在 (0, Q_DOT_Y) */
 const Q_D = "M-19 -20 C-19 -40 19 -42 19 -20 C19 -6 2 -4 0 8 L0 13";
 const Q_DOT_Y = 33;
@@ -73,41 +56,8 @@ const Q_DOT_Y = 33;
 const QX = 236;
 const QY = 52;
 
-type Shape = number[];
-/** 表情关键帧:平静 → 琢磨 → 起疑 → 问号 */
-const BROW_L: Shape[] = [
-  [106, 108, 117, 103, 128, 106],
-  [106, 102, 117, 95, 128, 100],
-  [106, 103, 117, 96, 128, 101],
-  [106, 99, 117, 91, 128, 97],
-];
-const BROW_R: Shape[] = [
-  [152, 106, 163, 103, 174, 108],
-  [152, 111, 163, 109, 174, 106],
-  [152, 112, 163, 110, 174, 107],
-  [152, 103, 163, 97, 174, 101],
-];
-const MOUTH: Shape[] = [
-  [130, 151, 135, 156, 140, 156, 145, 156, 150, 151],
-  [132, 153, 137, 155, 141, 155, 145, 155, 149, 152],
-  [131, 154, 136, 153, 140, 153, 145, 152, 150, 150],
-  [128, 154, 134, 148, 140, 153, 146, 158, 152, 152],
-];
-
 const f2 = (v: number) => v.toFixed(2);
 const tri = (x: number, w: number) => Math.max(0, 1 - Math.abs(x) / w);
-
-function pose(frames: Shape[], springs: number[]) {
-  let cur = frames[0];
-  springs.forEach((p, i) => {
-    cur = cur.map((v, j) => lerp(v, frames[i + 1][j], p));
-  });
-  return cur;
-}
-
-const browD = (a: Shape) => `M${f2(a[0])} ${f2(a[1])} Q${f2(a[2])} ${f2(a[3])} ${f2(a[4])} ${f2(a[5])}`;
-const mouthD = (a: Shape) =>
-  `M${f2(a[0])} ${f2(a[1])} Q${f2(a[2])} ${f2(a[3])} ${f2(a[4])} ${f2(a[5])} Q${f2(a[6])} ${f2(a[7])} ${f2(a[8])} ${f2(a[9])}`;
 
 function parseCues(raw: unknown) {
   const got = String(raw ?? "")
@@ -341,65 +291,24 @@ function PhonePuzzled({ params, playToken }: EffectProps<PhonePuzzledParams>) {
           <g clipPath={`url(#${uid}-win)`}>
             <circle cx={140} cy={124} r={96} fill={disc} />
             <g transform={`translate(0 ${f2(40 * (1 - enter))})`}>
-              <g transform={`translate(140 262) scale(1 ${f2(breath)}) translate(-140 -262)`}>
-                <path
-                  d="M54 262 L57 228 C60 201 94 188 140 188 C186 188 220 201 223 228 L226 262 Z"
-                  fill={C.sweater}
-                />
-                <path
-                  d="M122 189 Q140 204 158 189"
-                  fill="none"
-                  stroke="rgba(0,0,0,0.2)"
-                  strokeWidth={3}
-                  strokeLinecap="round"
-                />
-              </g>
-              <rect x={127} y={156} width={26} height={36} rx={10} fill={C.neck} />
-
-              <g transform={`rotate(${f2(tilt)} 140 172)`}>
-                <circle cx={86} cy={124} r={10} fill={C.skinShade} />
-                <circle cx={194} cy={124} r={10} fill={C.skinShade} />
-                <circle cx={140} cy={118} r={56} fill={C.skin} />
-                <path
-                  d="M84 124 C78 80 106 54 142 54 C181 54 205 82 197 122 C193 104 185 94 172 86 C158 96 126 98 100 94 C93 102 88 112 84 124 Z"
-                  fill={C.hair}
-                />
-                <path
-                  d="M112 66 Q128 59 148 60"
-                  fill="none"
-                  stroke="rgba(255,255,255,0.18)"
-                  strokeWidth={4}
-                  strokeLinecap="round"
-                />
-                <path d={browD(browL)} fill="none" stroke={C.hair} strokeWidth={5} strokeLinecap="round" />
-                <path d={browD(browR)} fill="none" stroke={C.hair} strokeWidth={5} strokeLinecap="round" />
-                {[118, 162].map((x) => (
-                  <g key={x} transform={`translate(${f2(x + gazeX)} ${f2(128 + gazeY)}) scale(1 ${f2(eyeSy)})`}>
-                    <ellipse rx={5.6} ry={6.6} fill={C.eye} />
-                    <circle cx={1.8} cy={-2.2} r={1.7} fill="#fff" />
-                  </g>
-                ))}
-                <ellipse cx={104} cy={145} rx={9} ry={6} fill={C.blush} opacity={0.32} />
-                <ellipse cx={176} cy={145} rx={9} ry={6} fill={C.blush} opacity={0.32} />
-                <path
-                  d={mouthD(mouth)}
-                  fill="none"
-                  stroke={C.mouth}
-                  strokeWidth={3.6}
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                {sweatOp > 0 && sweatSc > 0 && (
-                  <g transform={`translate(82 ${f2(80 + sweatY)}) scale(${f2(sweatSc)})`} opacity={f2(sweatOp)}>
-                    <path
-                      d="M0 -9 C3.5 -3.5 6.5 0 6.5 3.5 A6.5 6.5 0 0 1 -6.5 3.5 C-6.5 0 -3.5 -3.5 0 -9 Z"
-                      fill={C.sweat}
-                    />
-                    <circle cx={-2} cy={2.5} r={1.6} fill="#fff" opacity={0.85} />
-                  </g>
-                )}
-              </g>
-
+              <Person
+                x={140}
+                y={262}
+                hold="phone"
+                tilt={tilt}
+                gx={gazeX}
+                gy={gazeY}
+                eyeSy={eyeSy}
+                browL={browL}
+                browR={browR}
+                mouth={mouth}
+                breath={breath}
+                phoneY={phoneY}
+                sweat={sweatSc}
+                sweatY={sweatY}
+                sweatOp={sweatOp}
+              />
+              {/* 手机屏幕的冷光:打在围巾和下巴上,再给机身上沿一道亮边 */}
               <ellipse
                 cx={140}
                 cy={184}
@@ -408,38 +317,7 @@ function PhonePuzzled({ params, playToken }: EffectProps<PhonePuzzledParams>) {
                 fill={`url(#${uid}-glow)`}
                 opacity={f2((light ? 0.3 : 0.55) * glow)}
               />
-              <path
-                d="M72 230 C80 246 98 246 112 236"
-                fill="none"
-                stroke={C.sleeve}
-                strokeWidth={24}
-                strokeLinecap="round"
-              />
-              <path
-                d="M208 230 C200 246 182 246 168 236"
-                fill="none"
-                stroke={C.sleeve}
-                strokeWidth={24}
-                strokeLinecap="round"
-              />
-              <g transform={`translate(0 ${f2(phoneY)})`}>
-                <rect x={116} y={190} width={48} height={76} rx={10} fill={C.phone} />
-                <rect
-                  x={116.5}
-                  y={190.5}
-                  width={47}
-                  height={75}
-                  rx={9.5}
-                  fill="none"
-                  stroke="rgba(255,255,255,0.12)"
-                />
-                <rect x={123} y={197} width={15} height={19} rx={5} fill={C.lens} />
-                <circle cx={130.5} cy={202.5} r={2.8} fill="#121318" />
-                <circle cx={130.5} cy={210.5} r={2.8} fill="#121318" />
-                <rect x={119} y={189} width={42} height={2} rx={1} fill="#dbeeff" opacity={f2(0.8 * glow)} />
-              </g>
-              <rect x={101} y={216} width={26} height={32} rx={12} fill={C.skinShade} />
-              <rect x={153} y={216} width={26} height={32} rx={12} fill={C.skinShade} />
+              <rect x={119} y={189} width={42} height={2} rx={1} fill="#dbeeff" opacity={f2(0.8 * glow)} />
             </g>
           </g>
 
@@ -455,7 +333,7 @@ function PhonePuzzled({ params, playToken }: EffectProps<PhonePuzzledParams>) {
                     cx={x}
                     cy={f2(-4 * Math.max(0, Math.sin(ts * 9 - i * 0.9)))}
                     r={4.2}
-                    fill={C.dot}
+                    fill={PZC.dot}
                   />
                 ))}
               </g>

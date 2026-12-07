@@ -60,7 +60,12 @@ const CUES = [0.15, 0.9, 1.8, 2.6, 3.6];
 const LX = 84;
 const RX = 328;
 const FOOT = 240;
-const PS = 0.62;
+const PS = 0.56;
+/** 高潮符号落点:压在头顶上方的空位,不遮脸 */
+const X_POS = { x: 96, y: 80 };
+const Q_POS = { x: 356, y: 78 };
+/** 高潮符号缩放:帽兜比原来的头大一圈,符号收一点才不压到脸上 */
+const GLYPH = 0.8;
 
 function Chip({ x, y, text, sc = 1 }: { x: number; y: number; text: string; sc?: number }) {
   if (!text) return null;
@@ -121,9 +126,6 @@ function TagMismatch({ params, playToken }: EffectProps<TagMismatchParams>) {
             s={PS}
             sc={leftOut}
             hold="thermos"
-            hair="#2A2A33"
-            sweater="#6E6A8A"
-            sleeve="#5F5B7A"
             tilt={4 - 11 * s1}
             gx={3 + 3 * s1}
             gy={2 + 3 * s1}
@@ -134,7 +136,7 @@ function TagMismatch({ params, playToken }: EffectProps<TagMismatchParams>) {
             sweat={clamp01((ts - cLean) / 0.15) * (1 - inCubic(pzProg(ts, cLean + 1.3, 0.35)))}
             sweatY={outCubic(pzProg(ts, cLean, 1.2)) * 16}
           />
-          <Chip x={22} y={34} text={params.productLabel} sc={leftOut} />
+          <Chip x={22} y={12} text={params.productLabel} sc={leftOut} />
         </g>
       )}
 
@@ -144,9 +146,10 @@ function TagMismatch({ params, playToken }: EffectProps<TagMismatchParams>) {
         y={FOOT}
         s={PS}
         hold="cup"
-        hair="#5A3A2A"
-        sweater="#8A6A5E"
-        sleeve="#7A5C51"
+        coat="#3E4A5E"
+        coatShade="#313C4E"
+        scarf="#C8795E"
+        scarfShade="#B0654C"
         tilt={8 * qS}
         gx={-4}
         gy={-4 * qS}
@@ -167,7 +170,7 @@ function TagMismatch({ params, playToken }: EffectProps<TagMismatchParams>) {
           strokeDasharray="6 6"
         />
       )}
-      <Chip x={288} y={34} text={params.crowdLabel} />
+      <Chip x={288} y={12} text={params.crowdLabel} />
 
       {/* 商品:一只玻璃杯 */}
       <g transform={`translate(0 ${f1(16 * (1 - enter))})`} opacity={clamp01(enter * 1.5)}>
@@ -195,12 +198,12 @@ function TagMismatch({ params, playToken }: EffectProps<TagMismatchParams>) {
       {/* 高潮一:不符合需求 → 双层描边 ✕;左侧人物退场时一起缩放收掉 */}
       {xT > 0 && leftOut > 0.01 && (
         <>
-          <Burst x={96} y={96} p={clamp01((xT - 0.04) / 0.38)} color={acc} />
+          <Burst x={X_POS.x} y={X_POS.y} p={clamp01((xT - 0.04) / 0.38)} color={acc} />
           <XGlyph
-            x={96}
-            y={96 + Math.sin(Math.max(0, xT - 0.5) * 3.6) * 2.2}
+            x={X_POS.x}
+            y={X_POS.y + Math.sin(Math.max(0, xT - 0.5) * 3.6) * 2.2}
             rot={-18 * (1 - springAt(xT, 15, 6)) + Math.sin(Math.max(0, xT - 0.5) * 2.4) * 2.5}
-            sc={(0.5 + 0.5 * outBack(xT / 0.42, 2.2)) * leftOut}
+            sc={(0.5 + 0.5 * outBack(xT / 0.42, 2.2)) * leftOut * GLYPH}
             draw={outCubic(xT / 0.34)}
             color={acc}
           />
@@ -210,12 +213,12 @@ function TagMismatch({ params, playToken }: EffectProps<TagMismatchParams>) {
       {/* 高潮二:需要的看不到 → 双层描边 ? */}
       {qT > 0 && (
         <>
-          <Burst x={346} y={110} p={clamp01((qT - 0.04) / 0.38)} color={acc} />
+          <Burst x={Q_POS.x} y={Q_POS.y} p={clamp01((qT - 0.04) / 0.38)} color={acc} />
           <QGlyph
-            x={346}
-            y={110 + Math.sin(Math.max(0, qT - 0.5) * 3.6) * 2.2}
+            x={Q_POS.x}
+            y={Q_POS.y + Math.sin(Math.max(0, qT - 0.5) * 3.6) * 2.2}
             rot={-18 * (1 - springAt(qT, 15, 6)) + Math.sin(Math.max(0, qT - 0.5) * 2.4) * 2.5}
-            sc={0.5 + 0.5 * outBack(qT / 0.42, 2.2)}
+            sc={(0.5 + 0.5 * outBack(qT / 0.42, 2.2)) * GLYPH}
             draw={outCubic(qT / 0.34)}
             dot={qT <= 0.24 ? 0 : outBack((qT - 0.24) / 0.3, 2.6)}
             color={acc}

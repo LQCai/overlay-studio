@@ -1,0 +1,60 @@
+/* ── outro-follow 片尾关注卡 ── */
+.of-col { display: flex; flex-direction: column; align-items: center; gap: 26px; pointer-events: auto; }
+.of-search {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 540px;
+  padding: 18px 30px;
+  border-radius: 999px;
+  background: var(--nv-plate);
+  border: 1px solid var(--nv-line);
+  box-shadow: var(--nv-shadow);
+  font-size: 30px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.of-glass { width: 30px; height: 30px; flex: none; color: var(--nv-muted); }
+.of-ph { color: var(--nv-faint); font-weight: 500; }
+.of-q { color: var(--nv-ink); }
+.of-caret { width: 3px; height: 32px; background: var(--hud-acc); }
+.of-acc {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-width: 540px;
+  padding: 18px 26px;
+  border-radius: 26px;
+  background: var(--nv-plate);
+  border: 1px solid var(--nv-line);
+  box-shadow: var(--nv-shadow);
+}
+.of-who { flex: 1; min-width: 0; }
+.of-name { font-size: 32px; font-weight: 800; white-space: nowrap; }
+.of-sub { margin-top: 4px; font-size: 19px; color: var(--nv-muted); white-space: nowrap; }
+/* 关注按钮:上下两片叠在同一个格子里,绕 X 轴翻面 */
+.of-btnwrap { perspective: 700px; }
+.of-btn { display: grid; transform-style: preserve-3d; }
+.of-face {
+  grid-area: 1 / 1;
+  padding: 12px 28px;
+  border-radius: 999px;
+  font-size: 26px;
+  font-weight: 800;
+  white-space: nowrap;
+  backface-visibility: hidden;
+}
+.of-face.is-front { background: var(--hud-acc); color: #17140a; }
+.of-face.is-back { background: var(--nv-ok); color: #0d1a12; transform: rotateX(180deg); }
+.of-lines { display: flex; flex-direction: column; align-items: center; gap: 16px; margin-top: 8px; }
+.of-l1 { font-size: 76px; font-weight: 900; letter-spacing: 0.03em; text-shadow: 0 6px 28px rgba(0, 0, 0, 0.55); }
+.of-l2 {
+  padding: 10px 34px;
+  border-radius: 16px;
+  font-size: 54px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  background: var(--hud-acc);
+  color: #17140a;
+  white-space: nowrap;
+}

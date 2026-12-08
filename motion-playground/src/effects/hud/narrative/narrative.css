@@ -118,3 +118,15 @@
   font-size: 16px;
   letter-spacing: 0.08em;
 }
+
+/* ── 整屏叙事卡外壳(NvStage)──
+   整层铺满舞台且鼠标穿透:只有各卡自己登记的主要元素能点中拖动,空白处不挡别的卡。 */
+.nv-stagefx-root { position: absolute; inset: 0; pointer-events: none; }
+.nv-backdrop { position: absolute; inset: 0; pointer-events: none; }
+.nv-backdrop.is-dim { background: rgba(8, 9, 12, 0.72); }
+.nv-backdrop.is-solid { background: var(--nv-plate-solid); }
+.nv-stagefx {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  transform: translate(var(--hud-ox, 0px), var(--hud-oy, 0px)) scale(var(--hud-scale, 1));
+}

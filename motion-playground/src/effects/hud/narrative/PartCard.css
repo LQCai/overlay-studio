@@ -1,0 +1,76 @@
+/* ── part-card 章节标题卡 ── */
+.pc-card {
+  position: relative;
+  pointer-events: auto;
+  width: 940px;
+  padding: 54px 64px;
+  background: var(--nv-plate);
+  border: 1px solid var(--nv-line);
+  border-radius: 26px;
+  box-shadow: var(--nv-shadow);
+}
+.pc-flash {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #ffffff;
+  pointer-events: none;
+}
+/* 四角括号:强调色,往里收拢 */
+.pc-corner {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  border: 4px solid var(--hud-acc);
+  pointer-events: none;
+}
+.pc-corner.is-tl { left: 18px; top: 18px; border-right: none; border-bottom: none; transform-origin: left top; }
+.pc-corner.is-tr { right: 18px; top: 18px; border-left: none; border-bottom: none; transform-origin: right top; }
+.pc-corner.is-bl { left: 18px; bottom: 18px; border-right: none; border-top: none; transform-origin: left bottom; }
+.pc-corner.is-br { right: 18px; bottom: 18px; border-left: none; border-top: none; transform-origin: right bottom; }
+
+.pc-row { position: relative; display: flex; align-items: center; gap: 44px; }
+.pc-no {
+  flex: none;
+  font-family: var(--nv-mono);
+  font-size: 168px;
+  font-weight: 800;
+  line-height: 0.9;
+  letter-spacing: -0.04em;
+  color: var(--hud-acc);
+  font-variant-numeric: tabular-nums;
+}
+.pc-text { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; min-width: 0; }
+.pc-kicker {
+  font-family: var(--nv-mono);
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: var(--nv-muted);
+  white-space: nowrap;
+}
+.pc-title {
+  font-size: 62px;
+  font-weight: 800;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.pc-caret {
+  display: inline-block;
+  width: 6px;
+  height: 0.86em;
+  margin-left: 6px;
+  background: var(--hud-acc);
+  vertical-align: -0.08em;
+}
+.pc-pill {
+  padding: 8px 22px;
+  border-radius: 999px;
+  background: var(--hud-acc);
+  color: #14110e;
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  transform-origin: left center;
+}

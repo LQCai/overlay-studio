@@ -1,0 +1,30 @@
+/* ── decode-badge 解码徽章 ── */
+.db-wrap { position: relative; display: inline-block; }
+.db-plate { padding: 22px 34px 24px; border-radius: 26px; }
+.db-text {
+  display: flex;
+  align-items: baseline;
+  font-family: var(--nv-mono);
+  font-size: 60px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.db-text span { display: inline-block; text-align: center; overflow: hidden; }
+.db-text .is-off { color: var(--nv-faint); }
+.db-text .is-on { color: var(--nv-ink); }
+.db-text .is-flash { color: var(--hud-acc); text-shadow: 0 0 18px var(--hud-acc); }
+.db-sub { margin-top: 10px; font-size: 20px; letter-spacing: 0.06em; color: var(--nv-muted); }
+/* 扩散圆环:以徽章中心为圆心,放大到两倍多就淡出 */
+.db-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 300px;
+  height: 300px;
+  margin: -150px 0 0 -150px;
+  border-radius: 50%;
+  border: 2px solid var(--hud-acc);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--hud-acc) 60%, transparent);
+  pointer-events: none;
+}

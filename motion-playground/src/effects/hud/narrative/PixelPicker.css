@@ -1,0 +1,59 @@
+/* ── pixel-picker 像素网格选择器 ── */
+.ppk-plate { width: 564px; }
+.ppk-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+  font-size: 26px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.ppk-cursor { width: 14px; height: 24px; background: var(--px-hi); flex: none; }
+.ppk-main { display: flex; align-items: flex-start; gap: 18px; }
+.ppk-grid { display: grid; grid-template-columns: repeat(4, auto); gap: 8px; }
+.ppk-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3px solid var(--px-line);
+  background: var(--px-bg2);
+  font-size: 20px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.ppk-cell.is-hi {
+  background: var(--px-hi);
+  border-color: var(--px-hi);
+  color: #14110e;
+  box-shadow: 4px 4px 0 var(--px-shadow);
+}
+.ppk-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+.ppk-result {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 16px;
+  border: 3px solid var(--px-line);
+  background: var(--px-bg2);
+}
+.ppk-rlabel {
+  font-family: var(--nv-mono);
+  font-size: 15px;
+  letter-spacing: 0.12em;
+  color: var(--px-dim);
+  white-space: nowrap;
+}
+.ppk-rbig { position: relative; font-size: 46px; font-weight: 800; line-height: 1.15; color: var(--px-hi); }
+.ppk-bubble {
+  padding: 8px 10px;
+  border: 3px solid var(--px-line);
+  background: var(--px-ink);
+  color: var(--px-bg);
+  font-size: 17px;
+  font-weight: 700;
+  text-align: center;
+  transform-origin: center top;
+}

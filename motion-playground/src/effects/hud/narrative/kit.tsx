@@ -120,6 +120,13 @@ export const outBack = (p: number, s = 1.6) => {
 export const springAt = (dt: number, w = 18, z = 7) => (dt <= 0 ? 0 : 1 - Math.exp(-dt * z) * Math.cos(dt * w));
 /** 衰减摆动:在 0 附近摆,幅度 1 起 */
 export const wobbleAt = (dt: number, w = 22, z = 6) => (dt <= 0 ? 0 : Math.exp(-dt * z) * Math.sin(dt * w));
+/** 数字参数兜底:没填 / 填的不是数字就用默认值(0 是合法值,不能用 ||) */
+export const num = (v: unknown, d: number) => {
+  if (v === undefined || v === null || v === "") return d;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : d;
+};
+
 export const px = (v: number) => `${v.toFixed(1)}px`;
 
 /** 进场:上浮 + 淡入 + 轻微放大(所有叙事卡统一的入场手感) */
@@ -154,6 +161,17 @@ export const NV_STAGE_CONTROLS: Control[] = [
   },
 ];
 
+/** 整屏卡(NvStage)的通用控件:主题 / 垫底 / 强调色 / 微调。卡自己的控件放在中间。 */
+export function nvStageControls(own: Control[]): Control[] {
+  return [
+    { key: "theme", label: "底色(此卡独立生效)", type: "select", options: THEME_OPTIONS },
+    ...NV_STAGE_CONTROLS,
+    ...own,
+    { key: "accent", label: "强调色", type: "select", options: ACCENT_OPTIONS },
+    ...(OFFSET_CONTROLS as unknown as Control[]),
+  ];
+}
+
 export function NvStage({
   params,
   className,
@@ -170,7 +188,12 @@ export function NvStage({
   const theme = params.theme === "light" || params.theme === "dark" ? params.theme : defaultTheme;
   const bd = params.backdrop ?? "none";
   return (
-    <div data-fx-role="group" data-nv-theme={theme} className={`hud nv nv-stagefx-root ${className}`} style={style}>
+    <div
+      data-fx-role="group"
+      data-nv-theme={theme}
+      className={`hud nv nv-stagefx-root ${className}`}
+      style={{ ["--hud-acc" as string]: ACCENT_VAR[params.accent ?? "orange"] ?? ACCENT_VAR.orange, ...style }}
+    >
       {bd !== "none" && <div className={`nv-backdrop is-${bd}`} />}
       <div className="nv-stagefx" style={offsetVars(params)}>
         {children}

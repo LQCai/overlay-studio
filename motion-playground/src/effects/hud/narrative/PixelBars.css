@@ -1,0 +1,37 @@
+/* ── pixel-bars 像素柱状图 ── */
+.pbr-plate { width: 564px; }
+.pbr-title { margin-bottom: 14px; font-size: 26px; font-weight: 800; white-space: nowrap; }
+.pbr-chart {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 16px;
+  padding-top: 66px;
+}
+.pbr-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+.pbr-val {
+  margin-bottom: 6px;
+  font-family: var(--nv-mono);
+  font-size: 20px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.pbr-bar { width: 100%; background: var(--px-ink); box-shadow: 4px 4px 0 var(--px-shadow); }
+.pbr-lab { margin-top: 10px; font-size: 18px; font-weight: 700; white-space: nowrap; }
+.pbr-col.is-on .pbr-bar { background: var(--px-hi); }
+.pbr-col.is-on .pbr-val { color: var(--px-hi); }
+/* 分组括号:┌───┐,贴着这组柱子的顶 */
+.pbr-bracket {
+  position: absolute;
+  height: 14px;
+  border: 3px solid var(--px-hi);
+  border-bottom: none;
+}
+.pbr-group {
+  position: absolute;
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--px-hi);
+  white-space: nowrap;
+}

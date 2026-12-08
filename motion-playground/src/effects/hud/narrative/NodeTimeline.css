@@ -1,0 +1,43 @@
+/* ── node-timeline 节点时间轴 ── */
+.nt-plate { padding: 26px 34px 64px; min-width: 470px; }
+.nt-rail { position: relative; }
+.nt-line { position: absolute; left: 21px; top: 38px; width: 2px; background: var(--nv-line); }
+.nt-line.is-lit { background: var(--hud-acc); box-shadow: 0 0 10px var(--hud-acc); }
+.nt-node {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 76px;
+  display: grid;
+  grid-template-columns: 44px 64px 1fr;
+  align-items: center;
+}
+.nt-dot { width: 16px; height: 16px; border-radius: 50%; justify-self: center; }
+.nt-no { font-family: var(--nv-mono); font-size: 22px; font-weight: 700; letter-spacing: 0.08em; color: var(--hud-acc); }
+.nt-text { font-size: 30px; font-weight: 700; white-space: nowrap; }
+.nt-caret {
+  display: inline-block;
+  width: 3px;
+  height: 30px;
+  margin-left: 4px;
+  vertical-align: -5px;
+  background: var(--hud-acc);
+}
+/* 印章:双线框 + 斜贴,砸下来时带一点墨印感 */
+.nt-stamp {
+  position: absolute;
+  right: 26px;
+  bottom: 14px;
+  padding: 8px 20px;
+  font-size: 34px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  border: 4px solid currentColor;
+  border-radius: 10px;
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.nt-stamp.is-bad { color: var(--nv-bad); }
+.nt-stamp.is-acc { color: var(--hud-acc); }

@@ -15,6 +15,10 @@
     "hash": "6092ee834bf2",
     "file": "src\\effects\\hud\\Checklist.tsx"
   },
+  "decode-badge": {
+    "hash": "9618688e9790",
+    "file": "src\\effects\\hud\\narrative\\DecodeBadge.tsx"
+  },
   "donut-split": {
     "hash": "79cf8b85f79e",
     "file": "src\\effects\\hud\\narrative\\DonutSplit.tsx"
@@ -39,9 +43,21 @@
     "hash": "8b4948ec3561",
     "file": "src\\effects\\hud\\GrowthCurve.tsx"
   },
+  "node-timeline": {
+    "hash": "abe78f0f5f9c",
+    "file": "src\\effects\\hud\\narrative\\NodeTimeline.tsx"
+  },
   "odometer": {
     "hash": "c32549c9352b",
     "file": "src\\effects\\hud\\Odometer.tsx"
+  },
+  "outro-follow": {
+    "hash": "824b08b3401c",
+    "file": "src\\effects\\hud\\narrative\\OutroFollow.tsx"
+  },
+  "part-card": {
+    "hash": "85c0ef4f73b2",
+    "file": "src\\effects\\hud\\narrative\\PartCard.tsx"
   },
   "phone-puzzled": {
     "hash": "77db169df486",
@@ -50,6 +66,18 @@
   "pin-board": {
     "hash": "a0a83bc8caaf",
     "file": "src\\effects\\hud\\PinBoard.tsx"
+  },
+  "pixel-bars": {
+    "hash": "b87fd4b2fec1",
+    "file": "src\\effects\\hud\\narrative\\PixelBars.tsx"
+  },
+  "pixel-picker": {
+    "hash": "fa698a70493b",
+    "file": "src\\effects\\hud\\narrative\\PixelPicker.tsx"
+  },
+  "pixel-verdict": {
+    "hash": "fda31239e365",
+    "file": "src\\effects\\hud\\narrative\\PixelVerdict.tsx"
   },
   "punch-pill": {
     "hash": "9c54343fc4ea",
@@ -75,6 +103,14 @@
     "hash": "d867e1460201",
     "file": "src\\effects\\hud\\SearchMiss.tsx"
   },
+  "shot-wall": {
+    "hash": "bda4a3250e37",
+    "file": "src\\effects\\hud\\narrative\\ShotWall.tsx"
+  },
+  "stage-panel": {
+    "hash": "79277f5e8709",
+    "file": "src\\effects\\hud\\narrative\\StagePanel.tsx"
+  },
   "stat-proof": {
     "hash": "0578b9ebba86",
     "file": "src\\effects\\hud\\StatProof.tsx"
@@ -94,6 +130,10 @@
   "terminal-3d": {
     "hash": "1138894a38db",
     "file": "src\\effects\\hud\\Terminal3D.tsx"
+  },
+  "terminal-formula": {
+    "hash": "8d68ca93bbaa",
+    "file": "src\\effects\\hud\\narrative\\TerminalFormula.tsx"
   },
   "type-shift": {
     "hash": "69da4c5b596a",

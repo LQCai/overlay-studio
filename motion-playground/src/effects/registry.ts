@@ -35,6 +35,16 @@ import { donutSplitDef } from "./hud/narrative/DonutSplit";
 import { waterfallBridgeDef } from "./hud/narrative/WaterfallBridge";
 import { radarProfileDef } from "./hud/narrative/RadarProfile";
 import { waffleFillDef } from "./hud/narrative/WaffleFill";
+import { stagePanelDef } from "./hud/narrative/StagePanel";
+import { partCardDef } from "./hud/narrative/PartCard";
+import { pixelPickerDef } from "./hud/narrative/PixelPicker";
+import { pixelBarsDef } from "./hud/narrative/PixelBars";
+import { pixelVerdictDef } from "./hud/narrative/PixelVerdict";
+import { shotWallDef } from "./hud/narrative/ShotWall";
+import { decodeBadgeDef } from "./hud/narrative/DecodeBadge";
+import { nodeTimelineDef } from "./hud/narrative/NodeTimeline";
+import { terminalFormulaDef } from "./hud/narrative/TerminalFormula";
+import { outroFollowDef } from "./hud/narrative/OutroFollow";
 import { withBreath } from "./breath";
 
 /** 按用途分组:同组内是"同一类需求的可选项",挑一张用即可 */
@@ -68,7 +78,7 @@ export const EFFECT_GROUPS: EffectGroup[] = [
   },
   {
     title: "步骤流程",
-    effects: [stepTimelineDef, checklistDef],
+    effects: [stepTimelineDef, checklistDef, nodeTimelineDef],
   },
   {
     title: "教程标注",
@@ -90,6 +100,31 @@ export const EFFECT_GROUPS: EffectGroup[] = [
   {
     title: "场景 · B-roll",
     effects: [terminal3DDef],
+  },
+  {
+    /* 全屏讲解:一块面板/一张章节卡铺住口播,别的卡叠在上面 */
+    title: "全屏容器",
+    effects: [stagePanelDef, partCardDef],
+  },
+  {
+    /* 像素味:硬边、台阶动作、抖动溶解(不加字体文件) */
+    title: "像素卡族",
+    effects: [pixelPickerDef, pixelBarsDef, pixelVerdictDef, terminalFormulaDef],
+  },
+  {
+    /* 一堆素材铺满屏:开场「看这一堆」 */
+    title: "素材墙",
+    effects: [shotWallDef],
+  },
+  {
+    /* 揭晓:名字/关键词从乱码里解出来 */
+    title: "解码揭晓",
+    effects: [decodeBadgeDef],
+  },
+  {
+    /* 片尾:最后 5 秒的收口 */
+    title: "片尾收尾",
+    effects: [outroFollowDef],
   },
 ];
 

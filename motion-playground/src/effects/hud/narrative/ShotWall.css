@@ -1,0 +1,51 @@
+/* ── shot-wall 截图墙 ── */
+.sw-wall { position: absolute; inset: 0; pointer-events: auto; }
+.sw-card {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--nv-plate-solid);
+  border: 1px solid var(--nv-line);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
+}
+.sw-bar { display: flex; gap: 6px; padding: 10px 12px; background: rgba(127, 132, 160, 0.12); }
+.sw-bar i { width: 9px; height: 9px; border-radius: 50%; background: var(--nv-faint); }
+.sw-screen {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  background: linear-gradient(140deg, rgba(127, 132, 160, 0.22), rgba(127, 132, 160, 0.06));
+}
+.sw-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* 占位截图:一块色块 + 两行假正文,看着像一张截图而不是空框 */
+.sw-hero { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; border-radius: 8px; }
+.sw-ln { height: 10px; flex: none; border-radius: 5px; background: var(--nv-faint); }
+.sw-ph { font-family: var(--nv-mono); font-size: 46px; font-weight: 800; letter-spacing: 0.06em; color: var(--nv-ink); opacity: 0.7; }
+.sw-cap {
+  padding: 8px 12px;
+  font-size: 16px;
+  color: var(--nv-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* 金句牌落下时把整面墙压暗,字才立得住 */
+.sw-dim { position: absolute; inset: 0; pointer-events: none; background: rgba(8, 9, 12, 1); }
+.sw-quote {
+  position: relative;
+  pointer-events: auto;
+  padding: 34px 56px;
+  border-radius: 28px;
+  background: var(--nv-plate);
+  border: 1px solid var(--nv-line);
+  box-shadow: var(--nv-shadow);
+  text-align: center;
+}
+.sw-quote-text { font-size: 88px; font-weight: 900; letter-spacing: 0.04em; line-height: 1.1; color: var(--hud-acc); }
+.sw-quote-sub { margin-top: 12px; font-size: 26px; letter-spacing: 0.08em; color: var(--nv-muted); }

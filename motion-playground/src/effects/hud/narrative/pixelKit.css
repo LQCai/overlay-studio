@@ -1,0 +1,66 @@
+/* ── 像素卡族公共样式(px-)· 2026-12 批次 ──
+   硬边、无圆角、方块投影、棋盘格底纹;强调色仍走 --hud-acc。 */
+
+.px {
+  --px-bg: #171926;
+  --px-bg2: #0f111b;
+  --px-ink: #f5f6fa;
+  --px-dim: rgba(245, 246, 250, 0.42);
+  --px-line: #f5f6fa;
+  --px-shadow: rgba(0, 0, 0, 0.55);
+  --px-hi: var(--hud-acc);
+  --px-bad: var(--nv-bad);
+}
+.px[data-nv-theme="light"] {
+  --px-bg: #f4f1ea;
+  --px-bg2: #e6e2d8;
+  --px-ink: #14161f;
+  --px-dim: rgba(20, 22, 31, 0.45);
+  --px-line: #14161f;
+  --px-shadow: rgba(20, 22, 31, 0.35);
+}
+
+/* 底板:整块可点(画布上按住就能拖) */
+.px-plate {
+  position: relative;
+  background: var(--px-bg);
+  border: 4px solid var(--px-line);
+  box-shadow: 8px 8px 0 var(--px-shadow);
+  padding: 20px 22px;
+  color: var(--px-ink);
+  pointer-events: auto;
+}
+/* 棋盘格底纹:像素味的来源之一 */
+.px-plate::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: repeating-conic-gradient(rgba(127, 132, 160, 0.09) 0% 25%, transparent 0% 50%);
+  background-size: 8px 8px;
+}
+
+.px-mono { font-family: var(--nv-mono); }
+.px-hard { text-shadow: 3px 3px 0 var(--px-shadow); }
+
+/* 抖动溶解层:铺满最近的定位父级 */
+.px-dither {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* 像素字:小字号排一遍,再整数倍放大成方块边 */
+.px-text { position: relative; display: inline-block; white-space: nowrap; }
+.px-text-slot { visibility: hidden; }
+.px-text-px {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: left top;
+  will-change: transform;
+  image-rendering: pixelated;
+  white-space: nowrap;
+}

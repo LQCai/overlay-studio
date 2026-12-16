@@ -404,6 +404,9 @@
 }
 button.pp-step { cursor: pointer; }
 button.pp-step:hover { color: var(--ink); }
+/* 编辑台有 11 步,收紧一点让它们尽量排成一行;放不下就自然折行。 */
+.pp-studio .pp-steps { gap: 6px; }
+.pp-studio .pp-step { padding: 5px 9px; gap: 6px; }
 .pp-step.is-current {
   color: var(--ink);
   border-color: var(--accent);

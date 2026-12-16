@@ -24,6 +24,11 @@ import { EFFECTS } from "./effects/registry";
 import { Sidebar } from "./components/Sidebar";
 import { StudioHome } from "./components/StudioHome";
 import { ProjectWizard } from "./components/ProjectWizard";
+import { PipelinePanel } from "./components/PipelinePanel";
+import { PipelinePage } from "./components/PipelinePage";
+import { usePipelineFile } from "./pipeline/usePipelineFile";
+import { STUDIO_STEPS, studioProgressDone } from "./pipeline/progress";
+import { WRITING_STAGE_IDS, type StageId } from "./pipeline/types";
 import { ProjectProgress } from "./components/ProjectProgress";
 import { Canvas } from "./components/Canvas";
 import { ParamsPanel } from "./components/ParamsPanel";
@@ -56,7 +61,7 @@ import "./effects/hud/hud.css";
 import "./effects/hud/narrative/index.css";
 import "./App.css";
 
-type StudioScreen = "home" | "wizard" | "studio";
+type StudioScreen = "home" | "wizard" | "studio" | "writing";
 
 /** 新卡默认多长:整段演示类的卡要 15 秒才够看完一轮,其余 5 秒。
     右栏那颗「加到 x:xx,时长 n 秒」按钮和真正的插入逻辑共用这一个数,
@@ -125,7 +130,18 @@ export default function App() {
   // ---- 字幕稿(SRT):点句跳转 / 标记覆盖情况 ----
   const [srt, setSrt] = useState<SrtLine[] | null>(null);
 
-  // ---- 四步进度：向导和编辑台共用同一份状态 ----
+  // ---- 内容流水线:上游五段 + 发布物料 + 复盘。独立落盘,不进编排 JSON ----
+  const [pipelineOpen, setPipelineOpen] = useState(false);
+  const [pipelineStage, setPipelineStage] = useState<StageId>("topic");
+  const pipeline = usePipelineFile(overlay?.projectId);
+  const openPipeline = (stage: StageId) => {
+    setPipelineStage(stage);
+    // 写作五段进整页,贴着成片和发布的四段留在编辑台的抽屉里
+    if (WRITING_STAGE_IDS.includes(stage)) setScreen("writing");
+    else setPipelineOpen(true);
+  };
+
+  // ---- 向导四步进度 ----
   const [progressStep, setProgressStep] = useState(0);
   const [wizardProgressExpanded, setWizardProgressExpanded] = useState(true);
   const [studioProgressExpanded, setStudioProgressExpanded] = useState(() => {
@@ -163,6 +179,19 @@ export default function App() {
       return next;
     });
   };
+
+  // ---- 编辑台进度：流水线九段 + 视频/导出。当前步不存状态,永远落在第一个未完成项 ----
+  const studioDone = useMemo(
+    () =>
+      studioProgressDone(pipeline.doc, {
+        srtCount: srt?.length ?? 0,
+        cardCount: overlay?.cards.length ?? 0,
+        hasVideo: videoUrl !== null,
+        exported: wizardExported,
+      }),
+    [pipeline.doc, srt, overlay?.cards.length, videoUrl, wizardExported],
+  );
+  const studioCurrent = firstIncompleteStep(studioDone);
 
   // ---- 自动保存:编排随手存进浏览器,下次打开自动恢复 ----
   const [ready,setReady] = useState(false);
@@ -1291,8 +1320,37 @@ export default function App() {
           onHome={() => void goHome()}
         />
       )}
+      {screen === "writing" && (
+        <PipelinePage
+          projectName={overlay?.projectName || "未命名工程"}
+          doc={pipeline.doc}
+          status={pipeline.status}
+          message={pipeline.message}
+          onChange={pipeline.setDoc}
+          onReload={pipeline.reload}
+          onClose={() => setScreen("studio")}
+          stage={pipelineStage}
+          onStage={setPipelineStage}
+          srtCount={srt?.length ?? 0}
+          cardCount={overlay?.cards.length ?? 0}
+        />
+      )}
       {screen === "studio" && (
       <>
+      {pipelineOpen && (
+        <PipelinePanel
+          doc={pipeline.doc}
+          status={pipeline.status}
+          message={pipeline.message}
+          onChange={pipeline.setDoc}
+          onReload={pipeline.reload}
+          onClose={() => setPipelineOpen(false)}
+          stage={pipelineStage}
+          onStage={setPipelineStage}
+          srtCount={srt?.length ?? 0}
+          cardCount={overlay?.cards.length ?? 0}
+        />
+      )}
       <Suspense fallback={null}>
       {saveOpen && documentToSave && <ProjectDialog directory={savesDir || workspacePath} name={overlay?.projectName || '未命名工程'}
         onClose={()=>setSaveOpen(false)} onSave={async(kind,name,dir)=>{
@@ -1329,6 +1387,7 @@ export default function App() {
         onOpenProjects={() => { void refreshProjectList().finally(() => setSwitcherOpen(true)); }}
         onHome={() => void goHome()}
         onSaveProject={()=>setSaveOpen(true)}
+        onOpenPipeline={() => openPipeline("topic")}
         saveStatus={saveStatus}
         ratio={overlay?.ratio ?? "h"}
         onRatio={ratio => {
@@ -1410,10 +1469,12 @@ export default function App() {
       />
       <ProjectProgress
         variant="studio"
-        done={progressDone}
-        current={progressStep}
+        steps={STUDIO_STEPS}
+        done={studioDone}
+        current={studioCurrent}
         expanded={studioProgressExpanded}
         onToggle={toggleStudioProgress}
+        onOpenStage={openPipeline}
       />
       <div className="app-body">
       <Sidebar

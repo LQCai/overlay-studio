@@ -8,6 +8,7 @@ import {resolveExportFolder} from './scripts/export-folder.mjs'
 import { ensureWorkspaceDirs, resolveWorkspaceForProject } from './scripts/project-workspace.mjs'
 import {chooseExportFolder,projectFolderPlugin} from './project-folder.js'
 import {projectWorkspaceApiPlugin} from './project-workspace-api.js'
+import {pipelineFile} from './vite-plugins/pipeline-file.js'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { spawn } from 'node:child_process'
@@ -570,7 +571,7 @@ function reviewLog(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [localApiGuard(),projectFolderPlugin(), projectWorkspaceApiPlugin(), overlayFile(), projectBundlePlugin(), projectSavePlugin(), react(), sfxFallback(), overlayExport(), demoUpload(), reviewLog()],
+  plugins: [localApiGuard(),projectFolderPlugin(), projectWorkspaceApiPlugin(), overlayFile(), pipelineFile(), projectBundlePlugin(), projectSavePlugin(), react(), sfxFallback(), overlayExport(), demoUpload(), reviewLog()],
   server: {
     port: 5177, // Overlay Studio 固定端口,避免和其他项目的 5173/5174 混淆
     // 端口被占时**报错退出**,不许自己顺延到 5178。

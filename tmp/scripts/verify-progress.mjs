@@ -1,8 +1,11 @@
 import { createRequire } from "node:module";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 const require = createRequire(new URL("../../motion-playground/package.json", import.meta.url));
 const puppeteer = require("puppeteer");
 
 const BASE = "http://localhost:5177";
+const CAPTURES = fileURLToPath(new URL("../captures/", import.meta.url));
 const errors = [];
 const steps = [];
 const browser = await puppeteer.launch({ headless: true, args: ["--no-sandbox"] });
@@ -16,7 +19,7 @@ page.on("request", (req) => {
   else req.continue();
 });
 
-const shot = (name) => page.screenshot({ path: `C:/tmp/overlay-studio/tmp/captures/${name}.png` });
+const shot = (name) => page.screenshot({ path: path.join(CAPTURES, `${name}.png`) });
 const clickByText = async (text) => {
   await page.evaluate((t) => {
     const b = [...document.querySelectorAll("button")].find((x) => x.textContent?.includes(t));
@@ -41,11 +44,12 @@ try {
   await page.waitForSelector(".pp-studio .pp-step", { timeout: 5000 });
   const expanded = await page.$$eval(".pp-studio .pp-step", (els) => els.map((e) => e.textContent));
   steps.push("展开后步骤数：" + expanded.length);
-  if (expanded.length !== 4) throw Error("展开步骤数不对");
+  // 流水线九段 + 视频/导出,共 11 步
+  if (expanded.length !== 11) throw Error("展开步骤数不对");
   await shot("verify-progress-expanded");
-  // 编辑台进度区不应再放导入/导出按钮
+  // 编辑台进度区只放「打开流水线某一段」的跳转,不放导入/导出按钮:1 个折叠钮 + 7 个流水线阶段
   const actions = await page.$$eval(".pp-studio button", (els) => els.map((e) => e.textContent));
-  if (actions.length !== 1) throw Error("编辑台进度区出现重复操作按钮：" + actions.join(","));
+  if (actions.length !== 8) throw Error("编辑台进度区按钮数不对：" + actions.join(","));
   await page.click(".pp-studio .pp-toggle");
 
   const topbarButtons = await page.$$eval(".tb-group button", (els) => els.length);
@@ -69,14 +73,15 @@ try {
   if (wizardSteps !== 5) throw Error("向导进度步骤不对");
   await shot("verify-progress-wizard");
 
-  // 走到第 4 步再进编辑台，确认当前步接着显示
+  // 向导四步都跳过,再进编辑台
   for (let i = 0; i < 3; i++) await clickByText("跳过此步");
   await clickByText("完成，进入编辑台");
   await page.waitForSelector(".pp-studio", { timeout: 12000 });
+  // 编辑台进度按 11 步重算,当前步落在第一个未完成项,不再沿用向导的步号
   const carried = await page.$eval(".pp-studio .pp-current", (el) => el.textContent);
   const carriedCount = await page.$eval(".pp-studio .pp-count", (el) => el.textContent);
-  steps.push(`向导→编辑台进度延续：当前=${carried}，完成=${carriedCount}`);
-  if (carried !== "导出") throw Error("当前步没有延续到编辑台");
+  steps.push(`向导→编辑台进度：当前=${carried}，完成=${carriedCount}`);
+  if (carried !== "选题") throw Error("当前步不对：" + carried);
   await shot("verify-progress-carried");
 } catch (e) {
   errors.push("flow: " + String(e));

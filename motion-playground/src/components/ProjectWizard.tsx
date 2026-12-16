@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { ProjectProgress } from "./ProjectProgress";
+import { PROGRESS_STEPS } from "../overlay/progress";
 
 interface Props {
   projectName: string;
@@ -70,6 +71,7 @@ export function ProjectWizard({
         <p>按这四步走一遍就能出片。每一步都可以跳过，之后在编辑台里随时补。</p>
         <ProjectProgress
           variant="wizard"
+          steps={PROGRESS_STEPS}
           done={done}
           current={step}
           expanded={progressExpanded}

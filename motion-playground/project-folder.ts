@@ -93,7 +93,7 @@ export function projectFolderPlugin(): Plugin {
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         if (
-          !/^\/api\/(?:(?:projects(?:\/|$|\?)|project-reveal$)|project(?:-save)?\/|project-folder(?:$|\?)|overlay(?:$|\?|-(?:archive|status)(?:$|\?)))/.test(
+          !/^\/api\/(?:(?:projects(?:\/|$|\?)|project-reveal$)|project(?:-save)?\/|project-folder(?:$|\?)|overlay(?:$|\?|-(?:archive|status)(?:$|\?))|pipeline(?:$|\?))/.test(
             req.url || "",
           )
         )

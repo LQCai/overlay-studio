@@ -73,6 +73,7 @@ interface TopBarProps {
   onPlayPause: () => void;
   onReset: () => void;
   onSaveProject: () => void;
+  onOpenPipeline: () => void;
   projectName: string;
   onOpenProjects: () => void;
   onHome: () => void;
@@ -237,6 +238,7 @@ export function TopBar({
   onPlayPause,
   onReset,
   onSaveProject, projectName, onOpenProjects, onHome, saveStatus, ratio, onRatio, onImportJson,
+  onOpenPipeline,
   onLoadDemo,
   effectName,
   onReplay,
@@ -551,6 +553,7 @@ export function TopBar({
         {actionMenu.open &&
           createPortal(
             <div className="tb-more-pop" ref={actionMenu.popRef} style={{ top: actionMenu.pos.top, left: actionMenu.pos.left }}>
+              <button onClick={() => { onOpenPipeline(); actionMenu.setOpen(false); }}>✎ 写作流程</button>
               <button onClick={() => { onHome(); actionMenu.setOpen(false); }}>⌂ 返回首页</button>
               <button onClick={() => { onOpenProjects(); actionMenu.setOpen(false); }}>▦ 切换本地工程</button>
               <button onClick={() => { jsonRef.current?.click(); actionMenu.setOpen(false); }}>📂 打开工程文件</button>

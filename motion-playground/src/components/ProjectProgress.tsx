@@ -1,29 +1,35 @@
-import { PROGRESS_STEPS } from "../overlay/progress";
+import type { ProgressStep } from "../pipeline/progress";
+import type { StageId } from "../pipeline/types";
 
 interface Props {
+  steps: readonly ProgressStep[];
   done: boolean[];
   current: number;
   expanded: boolean;
   onToggle: () => void;
   /** 向导里可以点步骤跳转；编辑台只展示状态，避免和已有按钮重复。 */
   onSelect?: (step: number) => void;
+  /** 编辑台里点流水线阶段,直接打开内容流水线的对应段。 */
+  onOpenStage?: (stage: StageId) => void;
   variant?: "wizard" | "studio";
 }
 
 /**
- * 一条常驻的工程进度。折叠后只留下「n/4 + 分段条 + 当前步」，
+ * 一条常驻的工程进度。折叠后只留下「n/N + 分段条 + 当前步」，
  * 展开才显示每步的状态文字；所有导入/导出动作仍归各自的原有入口，这里不放操作按钮。
  */
 export function ProjectProgress({
+  steps,
   done,
   current,
   expanded,
   onToggle,
   onSelect,
+  onOpenStage,
   variant = "studio",
 }: Props) {
   const count = done.filter(Boolean).length;
-  const currentStep = PROGRESS_STEPS[Math.min(Math.max(current, 0), PROGRESS_STEPS.length - 1)];
+  const currentStep = steps[Math.min(Math.max(current, 0), steps.length - 1)];
   return (
     <section className={`project-progress pp-${variant} ${expanded ? "is-expanded" : "is-collapsed"}`}>
       <button
@@ -45,17 +51,23 @@ export function ProjectProgress({
       </button>
       {expanded && (
         <div className="pp-steps">
-          {PROGRESS_STEPS.map((step, i) => {
+          {steps.map((step, i) => {
             const status = done[i] ? "已完成" : i === current ? "进行中" : "待完成";
             const cls = `pp-step${done[i] ? " is-done" : ""}${i === current ? " is-current" : ""}`;
-            if (onSelect) {
+            const onClick = onSelect
+              ? () => onSelect(i)
+              : onOpenStage && step.stage
+                ? () => onOpenStage(step.stage!)
+                : undefined;
+            if (onClick) {
               return (
                 <button
                   key={step.title}
                   type="button"
                   className={cls}
-                  onClick={() => onSelect(i)}
+                  onClick={onClick}
                   aria-current={i === current ? "step" : undefined}
+                  title={onSelect ? step.hint : `${step.hint}（点开内容流水线）`}
                 >
                   <span className="pp-no">{done[i] ? "✓" : i + 1}</span>
                   <span className="pp-text">
@@ -66,7 +78,12 @@ export function ProjectProgress({
               );
             }
             return (
-              <span key={step.title} className={cls} aria-current={i === current ? "step" : undefined}>
+              <span
+                key={step.title}
+                className={cls}
+                aria-current={i === current ? "step" : undefined}
+                title={step.hint}
+              >
                 <span className="pp-no">{done[i] ? "✓" : i + 1}</span>
                 <span className="pp-text">
                   <b>{step.title}</b>

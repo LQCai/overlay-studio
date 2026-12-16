@@ -24,7 +24,8 @@ export const FORMS = [
 ];
 
 export const PALETTES = [
-  { id: "", name: "瑞士·暗" },
+  { id: "", name: "芹菜绿" },
+  { id: "swiss-dark", name: "瑞士·暗" },
   { id: "light", name: "瑞士·亮" },
   { id: "clay", name: "象牙陶土" },
   { id: "hud", name: "终端荧光" },

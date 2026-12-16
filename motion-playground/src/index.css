@@ -1,25 +1,26 @@
 :root {
-  /* ---- 设计令牌:A1 瑞士编辑部(Vignelli/IBM 信息建筑) ----
-     信息层级靠网格和 hairline;唯一信号色 #ff4b1f 只给「正在发生的事」:
-     播放头/选中/主按钮/实时数值。直角,无阴影,无渐变。 */
-  --bg-app: #0f0f11;
-  --bg-panel: #131316;
+  /* ---- 设计令牌:芹菜绿(默认配色,色系参考 toolbox.shanzhixuan.com) ----
+     白底 + 芹菜绿信号色 #16a34a,主文字用深林绿、弱文字用中性灰,
+     边框/浅填充取该站 #e5e7eb / #f0fdf4 这一档;画布仍固定深色。
+     其他配色挂在 <html data-palette>,只换颜色不换形状。 */
+  --bg-app: #f2f7f3;
+  --bg-panel: #ffffff;
   --bg-canvas: #0b0b0d;
-  --bg-elev: #1a1a1e;
+  --bg-elev: #ffffff;
 
-  --ink: #f2f2ee;          /* 主文字 */
-  --ink-muted: rgba(242, 242, 238, 0.62);
-  --ink-faint: rgba(242, 242, 238, 0.38);
-  --hairline: #26262a;
-  --hairline-strong: #3a3a40;
-  --fill-subtle: rgba(242, 242, 238, 0.05);
-  --fill-hover: rgba(242, 242, 238, 0.09);
+  --ink: #1a2e1a;          /* 主文字:深林绿 */
+  --ink-muted: #4b5563;
+  --ink-faint: #6b7280;
+  --hairline: #e5e7eb;
+  --hairline-strong: #c3d3c8;
+  --fill-subtle: rgba(22, 101, 52, 0.055);
+  --fill-hover: rgba(22, 101, 52, 0.1);
 
-  --accent: #ff4b1f;       /* 信号橙红:只给正在发生的事 */
-  --on-accent: #0f0f11;
-  --danger: #e88686;       /* 危险操作:删卡按钮/错误计数 */
+  --accent: #16a34a;       /* 芹菜绿:只给正在发生的事 */
+  --on-accent: #ffffff;
+  --danger: #c2413b;       /* 危险操作:删卡按钮/错误计数 */
   /* 墙纸:只有「玻璃」风格会把它垫在最底层透上来,其他风格用不到 */
-  --wallpaper: linear-gradient(135deg, #1a1a20 0%, #262632 45%, #16161c 100%);
+  --wallpaper: linear-gradient(135deg, #f0fdf4 0%, #ffffff 45%, #f8faf9 100%);
 
   --font-sans: "IBM Plex Sans SC", -apple-system, BlinkMacSystemFont,
     "SF Pro Display", "Helvetica Neue", "PingFang SC", "Microsoft YaHei",
@@ -27,12 +28,32 @@
   --font-mono: "IBM Plex Mono", "SF Mono", "JetBrains Mono", ui-monospace,
     Menlo, Consolas, monospace;
 
-  color-scheme: dark;
+  color-scheme: light;
   font-family: var(--font-sans);
   color: var(--ink);
   background: var(--bg-app);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+}
+
+/* 瑞士·暗:原默认配色,信号橙红 + 直角信息建筑 */
+:root[data-palette="swiss-dark"] {
+  --bg-app: #0f0f11;
+  --bg-panel: #131316;
+  --bg-canvas: #0b0b0d;
+  --bg-elev: #1a1a1e;
+  --ink: #f2f2ee;
+  --ink-muted: rgba(242, 242, 238, 0.62);
+  --ink-faint: rgba(242, 242, 238, 0.38);
+  --hairline: #26262a;
+  --hairline-strong: #3a3a40;
+  --fill-subtle: rgba(242, 242, 238, 0.05);
+  --fill-hover: rgba(242, 242, 238, 0.09);
+  --accent: #ff4b1f;
+  --on-accent: #0f0f11;
+  --danger: #e88686;
+  --wallpaper: linear-gradient(135deg, #1a1a20 0%, #262632 45%, #16161c 100%);
+  color-scheme: dark;
 }
 
 /* ---- 配色:一份令牌取值表 = 一个配色,挂在 <html data-palette> 上 ----

@@ -8,6 +8,7 @@ interface Props {
   projects: WorkspaceMeta[];
   onSwitch: (projectId: string, path: string) => void | Promise<void>;
   onCreate: (name: string) => void | Promise<void>;
+  onRename: (projectId: string, name: string) => void | Promise<void>;
   onClose: () => void;
 }
 
@@ -29,6 +30,7 @@ export function ProjectSwitcher({
   projects,
   onSwitch,
   onCreate,
+  onRename,
   onClose,
 }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -36,6 +38,8 @@ export function ProjectSwitcher({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [hint, setHint] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
 
   useEffect(() => {
     const dialog = ref.current!;
@@ -61,59 +65,135 @@ export function ProjectSwitcher({
         {projects.length ? (
           projects.map((p) => {
             const active = isCurrent(p, currentId, currentPath);
+            const editing = editingId === p.projectId;
+            const startRename = () => {
+              setEditName(p.projectName);
+              setEditingId(p.projectId);
+              setError("");
+              setHint("");
+            };
+            const submitRename = async () => {
+              const clean = editName.trim();
+              if (!clean || clean === p.projectName) {
+                setEditingId(null);
+                return;
+              }
+              setBusy(true);
+              setError("");
+              setHint("");
+              try {
+                await onRename(p.projectId, clean);
+                setEditingId(null);
+              } catch (err) {
+                setError(err instanceof Error ? err.message : String(err));
+              } finally {
+                setBusy(false);
+              }
+            };
             return (
               <li key={p.path || p.projectId} className="project-switcher-row">
-                <button
-                  type="button"
-                  className={`project-switcher-item${active ? " is-on" : ""}`}
-                  disabled={busy}
-                  onClick={async () => {
-                    if (active || !p.path) return;
-                    setBusy(true);
-                    setError("");
-                    try {
-                      await onSwitch(p.projectId, p.path);
-                      onClose();
-                    } catch (e) {
-                      setError(e instanceof Error ? e.message : String(e));
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
-                >
-                  <span className="project-switcher-name">{p.projectName}</span>
-                  <span className="project-switcher-folder">{p.folderName || "—"}</span>
-                  <span className="project-switcher-meta">{fmtWhen(p.updatedAt)}</span>
-                </button>
-                <button
-                  type="button"
-                  className="project-switcher-open"
-                  aria-label="在资源管理器中打开工程文件夹"
-                  title="在资源管理器中打开工程文件夹"
-                  disabled={busy}
-                  onClick={async (e) => {
-                    e.stopPropagation();
-                    if (!p.path) {
-                      setError("该工程没有磁盘路径");
-                      return;
-                    }
-                    setError("");
-                    setHint("");
-                    try {
-                      await revealProjectFolder(p.projectId, p.path);
-                      setHint("已在资源管理器中打开");
-                    } catch (err) {
-                      setError(err instanceof Error ? err.message : String(err));
-                    }
-                  }}
-                >
-                  <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
-                    <path
-                      fill="currentColor"
-                      d="M3 5.5A1.5 1.5 0 0 1 4.5 4H8l1.2 1.2H15.5A1.5 1.5 0 0 1 17 6.7v7.8A1.5 1.5 0 0 1 15.5 16h-11A1.5 1.5 0 0 1 3 14.5v-9Z"
+                {editing ? (
+                  <form
+                    className="project-switcher-rename"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void submitRename();
+                    }}
+                  >
+                    <input
+                      autoFocus
+                      aria-label="工程名称"
+                      value={editName}
+                      maxLength={80}
+                      disabled={busy}
+                      onChange={(e) => setEditName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape") {
+                          e.preventDefault();
+                          if (!busy) setEditingId(null);
+                        }
+                      }}
                     />
-                  </svg>
-                </button>
+                    <button className="tb-btn tb-btn--primary" type="submit" disabled={busy || !editName.trim()}>
+                      保存
+                    </button>
+                    <button className="tb-btn" type="button" disabled={busy} onClick={() => setEditingId(null)}>
+                      取消
+                    </button>
+                  </form>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className={`project-switcher-item${active ? " is-on" : ""}`}
+                      disabled={busy}
+                      onClick={async () => {
+                        if (active || !p.path) return;
+                        setBusy(true);
+                        setError("");
+                        try {
+                          await onSwitch(p.projectId, p.path);
+                          onClose();
+                        } catch (e) {
+                          setError(e instanceof Error ? e.message : String(e));
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                    >
+                      <span className="project-switcher-name">{p.projectName}</span>
+                      <span className="project-switcher-folder">{p.folderName || "—"}</span>
+                      <span className="project-switcher-meta">{fmtWhen(p.updatedAt)}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="project-switcher-open"
+                      aria-label="重命名工程"
+                      title="重命名工程"
+                      disabled={busy}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        startRename();
+                      }}
+                    >
+                      <svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+                        <path
+                          fill="currentColor"
+                          d="M13.4 3.6a1.5 1.5 0 0 1 2.1 0l.9.9a1.5 1.5 0 0 1 0 2.1l-8.6 8.6-3.3.7.7-3.3 8.2-9Zm1 1.4-1.2 1.2 1.6 1.6 1.2-1.2-1.6-1.6Zm-2.5 2.5-5.8 6.3-.4 1.6 1.6-.3 6.2-6-1.6-1.6Z"
+                        />
+                      </svg>
+                    </button>
+                    <button
+                      type="button"
+                      className="project-switcher-open"
+                      aria-label="在资源管理器中打开工程文件夹"
+                      title="在资源管理器中打开工程文件夹"
+                      disabled={busy}
+                      onClick={async (e) => {
+                        e.stopPropagation();
+                        if (!p.path) {
+                          setError("该工程没有磁盘路径");
+                          return;
+                        }
+                        setError("");
+                        setHint("");
+                        try {
+                          await revealProjectFolder(p.projectId, p.path);
+                          setHint("已在资源管理器中打开");
+                        } catch (err) {
+                          setError(err instanceof Error ? err.message : String(err));
+                        }
+                      }}
+                    >
+                      <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+                        <path
+                          fill="currentColor"
+                          d="M3 5.5A1.5 1.5 0 0 1 4.5 4H8l1.2 1.2H15.5A1.5 1.5 0 0 1 17 6.7v7.8A1.5 1.5 0 0 1 15.5 16h-11A1.5 1.5 0 0 1 3 14.5v-9Z"
+                        />
+                      </svg>
+                    </button>
+                  </>
+                )}
               </li>
             );
           })

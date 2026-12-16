@@ -9,6 +9,7 @@ import {
   listWorkspaces,
   readActiveProject,
   readStudioJson,
+  renameWorkspace,
   touchWorkspace,
   resolveWorkspacePath,
   writeActiveProject,
@@ -122,7 +123,14 @@ export function projectWorkspaceApiPlugin(): Plugin {
           }
 
           const autosaveMatch = /^\/([^/]+)\/autosave$/.exec(suffix);
+          const renameMatch = /^\/([^/]+)\/rename$/.exec(suffix);
           const revealMatch = /^\/([^/]+)\/reveal$/.exec(suffix);
+          if (req.method === "POST" && renameMatch) {
+            const projectId = decodeURIComponent(renameMatch[1]);
+            const body = await readJsonBody(req);
+            const renamed = renameWorkspace(root, projectId, body.projectName);
+            return json(res, 200, { ok: true, ...renamed });
+          }
           if (req.method === "POST" && revealMatch) {
             const projectId = decodeURIComponent(revealMatch[1]);
             const hit = findWorkspaceByProjectId(root, projectId);
@@ -150,7 +158,9 @@ export function projectWorkspaceApiPlugin(): Plugin {
 
           return json(res, 404, { ok: false, error: "未知路由" });
         } catch (e) {
-          if (!res.headersSent) return json(res, 400, { ok: false, error: String(e) });
+          if (!res.headersSent) {
+            return json(res, 400, { ok: false, error: e instanceof Error ? e.message : String(e) });
+          }
         }
         })();
       });

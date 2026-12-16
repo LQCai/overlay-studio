@@ -8,6 +8,7 @@ interface Props {
   onCreate: (name: string) => void;
   onOpen: (projectId: string, path?: string) => void;
   onReveal: (projectId: string, path?: string) => void;
+  onRename: (projectId: string, name: string) => void | Promise<void>;
   onDemo: () => void;
 }
 
@@ -20,10 +21,12 @@ function fmtWhen(ms?: number) {
 }
 
 /** 应用首页:有工程时启动会直接进上次那个,这里是「返回首页」看到的工程总览。 */
-export function StudioHome({ projects, activeId, ready, onCreate, onOpen, onReveal, onDemo }: Props) {
+export function StudioHome({ projects, activeId, ready, onCreate, onOpen, onReveal, onRename, onDemo }: Props) {
   const [name, setName] = useState("未命名工程");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
 
   const run = async (fn: () => void) => {
     setBusy(true);
@@ -101,21 +104,89 @@ export function StudioHome({ projects, activeId, ready, onCreate, onOpen, onReve
           <ul className="home-grid">
             {projects.map((p) => {
               const active = activeId === p.projectId;
+              const editing = editingId === p.projectId;
+              const startRename = () => {
+                setEditName(p.projectName);
+                setEditingId(p.projectId);
+                setError("");
+              };
+              const submitRename = () => {
+                const clean = editName.trim();
+                if (!clean || clean === p.projectName) {
+                  setEditingId(null);
+                  return;
+                }
+                void run(async () => {
+                  await onRename(p.projectId, clean);
+                  setEditingId(null);
+                });
+              };
               return (
                 <li key={p.path || p.projectId} className={`home-card${active ? " is-active" : ""}`}>
                   <div className="home-card-head">
-                    <strong>{p.projectName}</strong>
+                    {editing ? (
+                      <form
+                        className="home-card-rename"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          submitRename();
+                        }}
+                      >
+                        <input
+                          autoFocus
+                          aria-label="工程名称"
+                          value={editName}
+                          maxLength={80}
+                          disabled={busy}
+                          onChange={(e) => setEditName(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Escape") {
+                              e.preventDefault();
+                              if (!busy) setEditingId(null);
+                            }
+                          }}
+                        />
+                      </form>
+                    ) : (
+                      <strong>{p.projectName}</strong>
+                    )}
                     {active && <span className="home-badge">上次打开</span>}
                   </div>
                   <span className="home-card-path" title={p.path}>{p.folderName || "—"}</span>
                   <span className="home-card-time">{fmtWhen(p.updatedAt) || "—"}</span>
                   <div className="home-card-actions">
-                    <button className="tb-btn tb-btn--primary" onClick={() => void run(() => onOpen(p.projectId, p.path))}>
-                      打开
-                    </button>
-                    <button className="tb-btn" onClick={() => void run(() => onReveal(p.projectId, p.path))}>
-                      文件夹
-                    </button>
+                    {editing ? (
+                      <>
+                        <button
+                          className="tb-btn tb-btn--primary"
+                          type="button"
+                          disabled={busy || !editName.trim()}
+                          onClick={submitRename}
+                        >
+                          保存
+                        </button>
+                        <button
+                          className="tb-btn"
+                          type="button"
+                          disabled={busy}
+                          onClick={() => setEditingId(null)}
+                        >
+                          取消
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button className="tb-btn tb-btn--primary" onClick={() => void run(() => onOpen(p.projectId, p.path))}>
+                          打开
+                        </button>
+                        <button className="tb-btn" onClick={() => void run(() => onReveal(p.projectId, p.path))}>
+                          文件夹
+                        </button>
+                        <button className="tb-btn" disabled={busy} onClick={startRename}>
+                          重命名
+                        </button>
+                      </>
+                    )}
                   </div>
                 </li>
               );

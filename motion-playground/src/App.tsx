@@ -11,6 +11,7 @@ import {
   ensureProject,
   listProjects,
   loadAutosaveDoc,
+  renameProject,
   resolveStartupProject,
   revealProjectFolder,
   type WorkspaceMeta,
@@ -414,6 +415,13 @@ export default function App() {
   const openFromHome = async (projectId: string, path?: string) => {
     await switchProject(projectId, path);
     setScreen("studio");
+  };
+
+  /** 改名后正在打开的就是这个工程时,内存里的文档跟着改,免得下一次自动保存又把旧名字写回去。 */
+  const handleRenameProject = async (projectId: string, name: string) => {
+    const meta = await renameProject(projectId, name);
+    setOverlay((o) => (o && o.projectId === projectId ? { ...o, projectName: meta.projectName } : o));
+    await refreshProjectList();
   };
 
   const handleDemoFromHome = async () => {
@@ -1293,6 +1301,7 @@ export default function App() {
           onCreate={(name) => void openWizard(name)}
           onOpen={(id, path) => void openFromHome(id, path)}
           onReveal={(id, path) => void revealProjectFolder(id, path)}
+          onRename={handleRenameProject}
           onDemo={() => void handleDemoFromHome()}
         />
       )}
@@ -1369,6 +1378,7 @@ export default function App() {
             onClose={() => setSwitcherOpen(false)}
             onSwitch={(id, p) => switchProject(id, p)}
             onCreate={(name) => openBlankProject(name)}
+            onRename={handleRenameProject}
           />
         </Suspense>
       )}

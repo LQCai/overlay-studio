@@ -44,6 +44,17 @@ export async function activateProject(projectId: string): Promise<ActiveProjectP
   return d.active as ActiveProjectPointer;
 }
 
+export async function renameProject(projectId: string, projectName: string): Promise<WorkspaceMeta> {
+  const r = await fetch(`/api/projects/${encodeURIComponent(projectId)}/rename`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ projectName }),
+  });
+  const d = await r.json();
+  if (!d?.ok) throw new Error(d?.error ?? "无法重命名工程");
+  return d.meta as WorkspaceMeta;
+}
+
 export async function loadAutosaveDoc(projectId: string) {
   const r = await fetch(`/api/projects/${encodeURIComponent(projectId)}/autosave`, { cache: "no-store" });
   const d = await r.json();

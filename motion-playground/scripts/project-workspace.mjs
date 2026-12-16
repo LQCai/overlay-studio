@@ -140,6 +140,31 @@ export function touchWorkspace(dir, patch = {}) {
   return writeStudioJson(dir, { ...prev, ...patch });
 }
 
+/** 只改工程显示名:目录名保持不动,免得素材引用和正在打开的工程路径跟着失效。 */
+export function renameWorkspace(root, projectId, rawName) {
+  const projectName = String(rawName ?? "").replace(/[\u0000-\u001f]/g, " ").trim();
+  if (!projectName) throw new Error("工程名不能为空");
+  if (Array.from(projectName).length > 80) throw new Error("工程名最多 80 个字");
+  const hit = findWorkspaceByProjectId(root, projectId);
+  if (!hit) throw new Error("找不到工程");
+  const meta = touchWorkspace(hit.dir, { projectName });
+  const auto = path.join(hit.dir, AUTOSAVE_FILE);
+  try {
+    if (fs.existsSync(auto)) {
+      const doc = JSON.parse(fs.readFileSync(auto, "utf8"));
+      if (doc && typeof doc === "object" && !Array.isArray(doc)) {
+        doc.projectName = projectName;
+        const tmp = auto + "." + process.pid + ".tmp";
+        fs.writeFileSync(tmp, JSON.stringify(doc, null, 2));
+        fs.renameSync(tmp, auto);
+      }
+    }
+  } catch {
+    /* 自动存档损坏不该挡住改名:studio.json 与列表已经更新 */
+  }
+  return { dir: hit.dir, meta };
+}
+
 export function workspaceUpdatedAt(dir) {
   const auto = path.join(dir, AUTOSAVE_FILE);
   const studio = path.join(dir, STUDIO_FILE);

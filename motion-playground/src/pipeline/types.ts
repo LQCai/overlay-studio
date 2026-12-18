@@ -44,6 +44,55 @@ export type MaterialKind = (typeof MATERIAL_KINDS)[number];
 export const SEGMENT_ROLES = ["opening", "background", "argument", "case", "transition", "climax", "ending"] as const;
 export type SegmentRole = (typeof SEGMENT_ROLES)[number];
 
+export const GRAPH_NODE_KINDS = [
+  "stage",
+  "topic",
+  "viewpoint",
+  "proofItem",
+  "segment",
+  "voiceover",
+  "idea",
+  "branch",
+] as const;
+export type GraphNodeKind = (typeof GRAPH_NODE_KINDS)[number];
+
+export const GRAPH_EDGE_KINDS = [
+  "scriptFlow",
+  "supports",
+  "relates",
+  "pipelineOrder",
+  "stageContains",
+] as const;
+export type GraphEdgeKind = (typeof GRAPH_EDGE_KINDS)[number];
+
+export interface PipelineGraphNode {
+  id: string;
+  kind: GraphNodeKind;
+  /** proofItem / segment 的业务 id */
+  ref?: string;
+  x: number;
+  y: number;
+  collapsed?: boolean;
+  primary?: boolean;
+  /** idea 便利贴正文 */
+  text?: string;
+}
+
+export interface PipelineGraphEdge {
+  id: string;
+  source: string;
+  target: string;
+  kind: GraphEdgeKind;
+  /** 用户手画的联想边 */
+  user?: boolean;
+}
+
+export interface PipelineGraph {
+  version: 1;
+  nodes: PipelineGraphNode[];
+  edges: PipelineGraphEdge[];
+}
+
 export interface ProofItem {
   id: string;
   claim: string;
@@ -95,6 +144,22 @@ export interface PipelineDoc {
   review: { publishedAt: string; plays: string; notes: string };
   /** 关卡是软提示:跳过要留理由,理由存在这里 */
   gateSkips: Partial<Record<GateId, string>>;
+  /** 观点关联图画布:位置、便利贴与用户边;正文仍在各阶段字段里 */
+  graph?: PipelineGraph;
+  writing?: {
+    status?: "draft" | "ready_to_shoot";
+    review?: Partial<
+      Record<
+        | "topic_title"
+        | "viewpoint_claim"
+        | "viewpoint_review"
+        | "proof_verified"
+        | "script_flow"
+        | "voiceover_readable",
+        boolean
+      >
+    >;
+  };
 }
 
 export function newId(prefix: string) {
@@ -227,6 +292,63 @@ export function parsePipeline(raw: unknown): { doc?: PipelineDoc; error?: string
   for (const id of ["G1", "G2", "G3"] as const) {
     const reason = text(skips[id]);
     if (reason) doc.gateSkips[id] = reason;
+  }
+
+  const graphRaw = src.graph;
+  if (graphRaw && typeof graphRaw === "object" && !Array.isArray(graphRaw)) {
+    const g = graphRaw as Record<string, unknown>;
+    const nodes = Array.isArray(g.nodes)
+      ? g.nodes
+          .filter((n: unknown) => n && typeof n === "object")
+          .map((n: any) => ({
+            id: text(n.id),
+            kind: oneOf(n.kind, GRAPH_NODE_KINDS) ?? "idea",
+            ref: text(n.ref) || undefined,
+            x: typeof n.x === "number" && Number.isFinite(n.x) ? n.x : 0,
+            y: typeof n.y === "number" && Number.isFinite(n.y) ? n.y : 0,
+            collapsed: n.collapsed === true,
+            primary: n.primary === true,
+            text: text(n.text) || undefined,
+          }))
+          .filter((n) => n.id)
+      : [];
+    const edges = Array.isArray(g.edges)
+      ? g.edges
+          .filter((e: unknown) => e && typeof e === "object")
+          .map((e: any, i: number) => ({
+            id: text(e.id) || `ge-${i + 1}`,
+            source: text(e.source),
+            target: text(e.target),
+            kind: oneOf(e.kind, GRAPH_EDGE_KINDS) ?? "relates",
+            user: e.user === true,
+          }))
+          .filter((e) => e.source && e.target)
+      : [];
+    if (nodes.length > 0 || edges.length > 0) {
+      doc.graph = { version: 1, nodes, edges: edges.filter((e) => e.user) };
+    }
+  }
+
+  const writing = src.writing;
+  if (writing && typeof writing === "object" && !Array.isArray(writing)) {
+    const w = writing as Record<string, unknown>;
+    const status = oneOf(w.status, ["draft", "ready_to_shoot"] as const);
+    const review: NonNullable<PipelineDoc["writing"]>["review"] = {};
+    const rev = w.review;
+    if (rev && typeof rev === "object" && !Array.isArray(rev)) {
+      for (const key of [
+        "topic_title",
+        "viewpoint_claim",
+        "viewpoint_review",
+        "proof_verified",
+        "script_flow",
+        "voiceover_readable",
+      ] as const) {
+        if (rev[key] === true) review[key] = true;
+        if (rev[key] === false) review[key] = false;
+      }
+    }
+    doc.writing = { status: status ?? "draft", review };
   }
 
   return { doc };

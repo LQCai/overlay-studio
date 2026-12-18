@@ -1,18 +1,21 @@
-import { useMemo, useState } from "react";
-import { STAGE_GUIDE } from "../pipeline/guide";
+import { useEffect, useMemo, useState } from "react";
 import { stageFilled } from "../pipeline/progress";
 import { buildPrompt, nextStageOf } from "../pipeline/prompt";
 import { STATUS_TEXT } from "../pipeline/status";
-import {
-  STAGES,
-  WRITING_STAGE_IDS,
-  type GateId,
-  type PipelineDoc,
-  type StageId,
-} from "../pipeline/types";
+import { graphSelectionToFormFocus, nodeLabel, updateIdeaText } from "../pipeline/graphModel";
+import { stageSoftHints } from "../pipeline/writing";
+import { STAGES, WRITING_STAGE_IDS, type PipelineDoc, type StageId } from "../pipeline/types";
 import type { PipelineStatus } from "../pipeline/usePipelineFile";
-import { GateStrip } from "./PipelineGates";
+import { PipelineGraph } from "./PipelineGraph";
 import { StageForm } from "./PipelineForms";
+import {
+  AiImportDialog,
+  Teleprompter,
+  TopicInbox,
+  WritingItemBar,
+  WritingReviewPanel,
+  voiceoverPreviewText,
+} from "./PipelineWritingTools";
 import "../pipeline/pipeline.css";
 
 interface PipelinePageProps {
@@ -29,11 +32,6 @@ interface PipelinePageProps {
   cardCount: number;
 }
 
-/**
- * 写作五段的独立页面:选题 → 观点 → 观点证明 → 脚本 → 口播稿。
- * 写成整页而不是抽屉,是因为这五段要边看边写,不该被时间轴和参数面板挤在右边。
- * 每一段的表单按 dbs skills 的创作顺序排:先回答 Skill 里的问题,再填表;关卡只放和这一段相关的那一道。
- */
 export function PipelinePage({
   projectName,
   doc,
@@ -47,9 +45,14 @@ export function PipelinePage({
   srtCount,
   cardCount,
 }: PipelinePageProps) {
-  // 提示词是给下一段用的,所以记的是「在哪一段打开的」;换了段就自动收起
   const [promptFrom, setPromptFrom] = useState<StageId | null>(null);
   const [copied, setCopied] = useState(false);
+  const [selectedGraphId, setSelectedGraphId] = useState<string | null>(null);
+  const [ideaDraft, setIdeaDraft] = useState("");
+  const [teleprompterOpen, setTeleprompterOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [softHints, setSoftHints] = useState<string[]>([]);
+
   const tabs = STAGES.filter((s) => WRITING_STAGE_IDS.includes(s.id));
   const active = WRITING_STAGE_IDS.includes(stage) ? stage : "topic";
   const idx = tabs.findIndex((s) => s.id === active);
@@ -57,28 +60,49 @@ export function PipelinePage({
   const prev = idx > 0 ? tabs[idx - 1] : null;
   const next = idx < tabs.length - 1 ? tabs[idx + 1] : null;
   const target = nextStageOf(active);
-  const guide = STAGE_GUIDE[active];
-  const gateIds: readonly GateId[] =
-    active === "script" || active === "voiceover" ? ["G2"] : active === "topic" ? [] : ["G1"];
+
+  const graphFocus = useMemo(() => {
+    if (!doc || !selectedGraphId) return null;
+    const node = doc.graph?.nodes.find((n) => n.id === selectedGraphId);
+    if (!node) return null;
+    return graphSelectionToFormFocus(selectedGraphId, nodeLabel(doc, node), active);
+  }, [doc, selectedGraphId, active]);
+
+  const formStage: StageId = graphFocus?.stage ?? active;
+  const formTab = tabs.find((s) => s.id === formStage) ?? current;
   const prompt = useMemo(
     () => (doc && promptFrom === active ? buildPrompt(doc, active) : ""),
     [doc, active, promptFrom],
   );
 
+  const selectedIdea =
+    graphFocus?.kind === "idea" ? doc?.graph?.nodes.find((n) => n.id === graphFocus.nodeId) : null;
+
+  useEffect(() => {
+    setSelectedGraphId(null);
+  }, [active]);
+
+  useEffect(() => {
+    setIdeaDraft(selectedIdea?.text ?? "");
+  }, [selectedIdea?.id, selectedIdea?.text]);
+
   const goStage = (nextStage: StageId) => {
     setPromptFrom(null);
     setCopied(false);
+    if (doc) setSoftHints(stageSoftHints(doc, nextStage));
     onStage(nextStage);
+  };
+
+  const saveIdea = () => {
+    if (!doc || !selectedIdea) return;
+    onChange(updateIdeaText(doc, selectedIdea.id, ideaDraft));
   };
 
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(prompt);
     } catch {
-      // 非安全上下文下剪贴板 API 不可用,退回到选中 + execCommand
-      const area = document.querySelector<HTMLTextAreaElement>(".pl-prompt-area");
-      area?.select();
-      document.execCommand("copy");
+      /* ignore */
     }
     setCopied(true);
     setTimeout(() => setCopied(false), 1600);
@@ -90,124 +114,157 @@ export function PipelinePage({
         <span className="pl-page-brand">
           OVERLAY<em>/</em>STUDIO
         </span>
-        <b>{projectName}</b>
-        <span className="pl-page-title">写作流程</span>
+        <span className="pl-page-title">写稿</span>
         <span className={`pl-status is-${status}`}>{STATUS_TEXT[status]}</span>
         {(status === "conflict" || status === "error") && (
           <button className="pl-btn" onClick={onReload}>
             重新载入
           </button>
         )}
-        <span className="pl-flex" />
-        <button className="pl-btn pl-btn--primary" onClick={onClose}>
-          回到编辑台
-        </button>
       </header>
       {message && <div className="pl-msg">{message}</div>}
 
       {!doc ? (
         <div className="pl-page-empty">{status === "loading" ? "载入中…" : "没有打开工程"}</div>
       ) : (
-        <div className="pl-page-body">
+        <div className="pl-page-body is-graph is-split">
           <nav className="pl-nav pl-nav--page">
-            {tabs.map((s, i) => {
-              const done = stageFilled(doc, s.id);
-              return (
-                <button
-                  key={s.id}
-                  className={`pl-tab ${active === s.id ? "is-on" : ""} ${done ? "is-done" : ""}`}
-                  onClick={() => goStage(s.id)}
-                  title={s.hint}
-                >
-                  <i>{i + 1}</i>
-                  {s.title}
-                  {done && <span className="pl-tab-ok">✓</span>}
-                </button>
-              );
-            })}
+            {tabs.map((s, i) => (
+              <button
+                key={s.id}
+                className={`pl-tab ${active === s.id ? "is-on" : ""} ${stageFilled(doc, s.id) ? "is-done" : ""}`}
+                onClick={() => goStage(s.id)}
+                title={s.hint}
+              >
+                <i>{i + 1}</i>
+                {s.title}
+              </button>
+            ))}
           </nav>
 
-          <div className="pl-page-main">
-            <div className="pl-page-stage">
-              <div>
-                <span className="pl-step-kicker">
-                  第 {idx + 1} 步 / 共 {tabs.length} 步
-                </span>
-                <h2>{current.title}</h2>
-                <p>{current.hint}</p>
-              </div>
-              {target && (
-                <button
-                  className="pl-btn"
-                  onClick={() => setPromptFrom(promptFrom === active ? null : active)}
-                  aria-expanded={promptFrom === active}
-                >
-                  {promptFrom === active ? "收起提示词" : "整理成提示词"}
+          <WritingItemBar
+            doc={doc}
+            projectName={projectName}
+            onChange={onChange}
+            onClose={onClose}
+            onOpenPrompt={() => setPromptFrom(promptFrom === active ? null : active)}
+            onOpenTeleprompter={() => setTeleprompterOpen(true)}
+            onOpenImport={() => setImportOpen(true)}
+          />
+
+          {softHints.length > 0 && (
+            <ul className="pl-soft-hints">
+              {softHints.map((h) => (
+                <li key={h}>{h}</li>
+              ))}
+            </ul>
+          )}
+
+          {prompt && (
+            <section className="pl-prompt pl-prompt--compact">
+              <div className="pl-prompt-head">
+                <b>给「{STAGES.find((s) => s.id === target)?.title}」的提示词</b>
+                <span className="pl-flex" />
+                <button className="pl-btn pl-btn--primary" onClick={() => void copy()}>
+                  {copied ? "已复制" : "复制"}
                 </button>
-              )}
-            </div>
+              </div>
+              <textarea className="pl-area pl-prompt-area" rows={6} readOnly value={prompt} />
+            </section>
+          )}
 
-            {guide && (
-              <details className="pl-guide" key={`guide-${active}`}>
-                <summary className="pl-guide-head">
-                  <b>这一段按 dbs 怎么想</b>
-                  <code>{guide.from}</code>
-                </summary>
-                <ul>
-                  {guide.asks.map((a) => (
-                    <li key={a}>{a}</li>
-                  ))}
-                </ul>
-              </details>
-            )}
+          <h2 className="pl-step-inline">
+            {current.title}
+            <span className="pl-hint"> — {current.hint}</span>
+          </h2>
 
-            {prompt && (
-              <section className="pl-prompt">
-                <div className="pl-prompt-head">
-                  <b>给下一段「{STAGES.find((s) => s.id === target)?.title}」的提示词</b>
-                  <span className="pl-hint">已填的内容会跟着改,复制出去让 AI 生成下一段</span>
-                  <span className="pl-flex" />
-                  <button className="pl-btn pl-btn--primary" onClick={() => void copy()}>
-                    {copied ? "已复制" : "复制"}
+          <div className={`pl-stage-workspace${selectedGraphId ? " is-node-focus" : ""}`}>
+            <PipelineGraph
+              doc={doc}
+              stage={active}
+              onChange={onChange}
+              selectedId={selectedGraphId}
+              onSelectNode={setSelectedGraphId}
+            />
+            <aside className="pl-stage-form-pane" aria-label="编辑区">
+              {formStage !== active && (
+                <p className="pl-form-cross-hint">
+                  正在编辑「{formTab.title}」
+                  <button type="button" className="pl-link-btn" onClick={() => goStage(formStage)}>
+                    切过去
                   </button>
-                </div>
-                <textarea className="pl-area pl-prompt-area" rows={16} readOnly value={prompt} />
-              </section>
-            )}
+                </p>
+              )}
 
-            {gateIds.length > 0 && (
-              <GateStrip key={active} doc={doc} onChange={onChange} gateIds={gateIds} defaultOpen={false} />
-            )}
-            <div className="pl-body pl-body--page">
+              {selectedIdea && (
+                <textarea
+                  className="pl-area"
+                  rows={3}
+                  placeholder="构思便利贴"
+                  value={ideaDraft}
+                  onChange={(e) => setIdeaDraft(e.target.value)}
+                  onBlur={saveIdea}
+                />
+              )}
+
+              <WritingReviewPanel doc={doc} onChange={onChange} onGoStage={goStage} />
+
+              {active === "topic" && (
+                <TopicInbox
+                  onApply={(title, note) =>
+                    onChange({ ...doc, topic: { ...doc.topic, title, note: note || doc.topic.note } })
+                  }
+                />
+              )}
+
               <StageForm
                 doc={doc}
-                stage={active}
+                stage={formStage}
                 onChange={onChange}
                 srtCount={srtCount}
                 cardCount={cardCount}
+                graphFocus={graphFocus}
+                compact
+                nodeFocusOnly={Boolean(selectedGraphId)}
               />
-            </div>
-
-            <footer className="pl-stage-nav">
-              {prev ? (
-                <button className="pl-btn" onClick={() => goStage(prev.id)}>
-                  ← 上一步:{prev.title}
-                </button>
-              ) : (
-                <span className="pl-hint">从选题开始,一段一段往右走</span>
-              )}
-              <span className="pl-flex" />
-              {next ? (
-                <button className="pl-btn pl-btn--primary" onClick={() => goStage(next.id)}>
-                  下一步:{next.title} →
-                </button>
-              ) : (
-                <button className="pl-btn pl-btn--primary" onClick={onClose}>
-                  写完了,回到编辑台
-                </button>
-              )}
-            </footer>
+            </aside>
           </div>
+
+          <footer className="pl-stage-nav">
+            {prev ? (
+              <button className="pl-btn" onClick={() => goStage(prev.id)}>
+                ← {prev.title}
+              </button>
+            ) : (
+              <span />
+            )}
+            <span className="pl-flex" />
+            {next ? (
+              <button className="pl-btn pl-btn--primary" onClick={() => goStage(next.id)}>
+                {next.title} →
+              </button>
+            ) : (
+              <button className="pl-btn pl-btn--primary" onClick={onClose}>
+                去编辑台
+              </button>
+            )}
+          </footer>
+
+          <AiImportDialog
+            open={importOpen}
+            doc={doc}
+            stage={active}
+            onClose={() => setImportOpen(false)}
+            onApply={(nextDoc, go) => {
+              onChange(nextDoc);
+              onStage(go);
+            }}
+          />
+          <Teleprompter
+            open={teleprompterOpen}
+            text={voiceoverPreviewText(doc)}
+            onClose={() => setTeleprompterOpen(false)}
+          />
         </div>
       )}
     </div>

@@ -21,6 +21,8 @@
     "build:manifest": "node scripts/update-build-inputs.mjs"
   },
   "dependencies": {
+    "@dagrejs/dagre": "^3.1.5",
+    "@xyflow/react": "^13.1.0",
     "modern-tar": "0.7.6",
     "react": "^19.2.7",
     "react-dom": "^19.2.7"

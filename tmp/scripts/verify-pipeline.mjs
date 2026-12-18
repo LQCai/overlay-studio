@@ -166,13 +166,37 @@ try {
   await clickText("整理成提示词", ".pl-page-stage button");
   await page.waitForSelector(".pl-prompt-area", { timeout: 5000 });
   const topicPrompt = await page.$eval(".pl-prompt-area", (el) => el.value);
-  for (const key of ["验证:流水线落盘", "问题+反常识+三步拆解", "干货分享", "观众的处境:新链接发出去", "开头素材:有冲击力的数据", "观点"]) {
+  for (const key of [
+    "验证:流水线落盘",
+    "问题+反常识+三步拆解",
+    "干货分享",
+    "核心逻辑",
+    "话术模板",
+    "当:新链接发出去",
+    "已选 3 / 5 类",
+    "有冲击力的数据",
+    "观点",
+  ]) {
     if (!topicPrompt.includes(key)) errors.push(`选题提示词缺「${key}」`);
   }
   await clickText("复制", ".pl-prompt button");
   const copiedLabel = await page.$eval(".pl-prompt .pl-btn--primary", (el) => el.textContent ?? "");
   if (!copiedLabel.includes("已复制")) errors.push("复制按钮没反馈:" + copiedLabel);
   await shot("verify-prompt-topic");
+
+  // 观点关联图:左右分栏、本步子图、便利贴、落盘
+  await page.waitForSelector(".pl-stage-workspace .pl-graph-canvas .react-flow", { timeout: 8000 });
+  if (!(await page.$(".pl-stage-form-pane"))) errors.push("右侧表单栏不存在");
+  await clickText("便利贴", ".pl-graph-toolbar button");
+  await page.waitForFunction(
+    () => document.querySelectorAll(".pl-gnode--idea").length >= 1,
+    { timeout: 5000 },
+  );
+  const nodeBefore = await page.$$eval(".react-flow__node", (els) => els.length);
+  steps.push("选题步子图节点数:" + nodeBefore);
+  if (nodeBefore < 2) errors.push("选题步子图节点过少:" + nodeBefore);
+  const ideaN = await page.$$eval(".pl-gnode--idea", (els) => els.length);
+  if (ideaN < 1) errors.push("便利贴节点没加上");
 
   // 观点:核心主张 + 命题审查实时提示 + 观众看完做什么 + 红线
   await clickText("观点", ".pl-nav--page .pl-tab");
@@ -297,6 +321,9 @@ try {
   const saved = await api(`/api/pipeline?projectId=${encodeURIComponent(projectId)}`);
   if (!saved.ok) throw new Error("接口没读到流水线:" + JSON.stringify(saved));
   if (saved.doc.topic.title !== "验证:流水线落盘") errors.push("选题标题没存进去");
+  if (!saved.doc.graph?.nodes?.length) errors.push("图谱节点没落盘");
+  const hasIdea = (saved.doc.graph?.nodes ?? []).some((n) => n.kind === "idea");
+  if (!hasIdea) errors.push("便利贴节点没落盘");
   if (saved.doc.topic.contentForm !== "problem-contrast-steps") errors.push("内容形式没存进去:" + saved.doc.topic.contentForm);
   if (saved.doc.topic.materials.join(",") !== "data,story,pain") errors.push("开头素材没存进去:" + JSON.stringify(saved.doc.topic.materials));
   if (saved.doc.topic.situation !== "新链接发出去 24 小时,曝光停在个位数") errors.push("观众的处境没存进去");

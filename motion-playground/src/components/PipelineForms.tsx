@@ -1,4 +1,6 @@
-import { useMemo, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import type { GraphFormFocus } from "../pipeline/graphModel";
+import { composeVoiceoverText, syncVoiceoverFromSegments } from "../pipeline/writing";
 import { CONTENT_FORMS, CONTENT_FORM_SOURCE, findContentForm } from "../pipeline/content-forms";
 import { FRAMEWORKS, findFramework } from "../pipeline/frameworks";
 import { checkDraft, reviewClaim } from "../pipeline/flowcheck";
@@ -45,10 +47,31 @@ interface StageFormProps {
   onChange: (next: PipelineDoc) => void;
   srtCount: number;
   cardCount: number;
+  graphFocus?: GraphFormFocus | null;
+  /** 主流精简：核心字段优先，方法论进「高级」。写作页默认 true。 */
+  compact?: boolean;
+  nodeFocusOnly?: boolean;
 }
 
 /** 一段一张表单。页面和抽屉共用,两边不会各写一份而走样。 */
-export function StageForm({ doc, stage, onChange, srtCount, cardCount }: StageFormProps) {
+export function StageForm({
+  doc,
+  stage,
+  onChange,
+  srtCount,
+  cardCount,
+  graphFocus,
+  compact = false,
+  nodeFocusOnly = false,
+}: StageFormProps) {
+  const [pro, setPro] = useState(false);
+  const simple = compact && !pro;
+  const proofItems = doc.proof.items.filter(
+    (it) => !nodeFocusOnly || graphFocus?.kind !== "proofItem" || graphFocus.ref === it.id,
+  );
+  const scriptSegments = doc.script.segments.filter(
+    (seg) => !nodeFocusOnly || graphFocus?.kind !== "segment" || graphFocus.ref === seg.id,
+  );
   const fw = useMemo(() => findFramework(doc.script.frameworkId), [doc.script.frameworkId]);
   const form = useMemo(() => findContentForm(doc.topic.contentForm), [doc.topic.contentForm]);
   const patch = <K extends keyof PipelineDoc>(key: K, value: PipelineDoc[K]) =>
@@ -160,11 +183,35 @@ export function StageForm({ doc, stage, onChange, srtCount, cardCount }: StageFo
   const claimHits = stage === "viewpoint" ? reviewClaim(doc.viewpoint.claim) : [];
   const voHits = stage === "voiceover" ? checkDraft(doc.voiceover.text).slice(0, 5) : [];
 
+  const focusId = useMemo(() => {
+    if (!graphFocus || graphFocus.kind === "idea" || graphFocus.kind === "stage") return null;
+    if (graphFocus.kind === "proofItem" && graphFocus.ref) return `pl-focus-proof-${graphFocus.ref}`;
+    if (graphFocus.kind === "segment" && graphFocus.ref) return `pl-focus-segment-${graphFocus.ref}`;
+    if (graphFocus.kind === "topic") return "pl-focus-topic";
+    if (graphFocus.kind === "viewpoint") return "pl-focus-viewpoint";
+    if (graphFocus.kind === "voiceover") return "pl-focus-voiceover";
+    return null;
+  }, [graphFocus]);
+
+  useEffect(() => {
+    if (!focusId) return;
+    const el = document.getElementById(focusId);
+    el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [focusId, stage]);
+
+  const focusClass = (hit: boolean) => (hit ? " is-graph-focus" : "");
+
   return (
     <>
+      {compact && (
+        <button type="button" className="pl-btn pl-btn--ghost pl-pro-toggle" onClick={() => setPro((v) => !v)}>
+          {pro ? "收起高级字段" : "高级：框架 / JTBD / 素材 / 逻辑链"}
+        </button>
+      )}
+
       {stage === "topic" && (
-        <>
-          <Field label="选题标题" hint="一句话说清这一期讲什么">
+        <div id="pl-focus-topic" className={`pl-focus-anchor${focusClass(graphFocus?.kind === "topic")}`}>
+          <Field label="这期讲什么" hint="一句话标题">
             <input
               className="pl-input"
               placeholder="例:为什么最近闲鱼新发的链接,曝光都是 0?"
@@ -173,6 +220,19 @@ export function StageForm({ doc, stage, onChange, srtCount, cardCount }: StageFo
             />
           </Field>
 
+          {simple && (
+            <Field label="补充" hint="可选：给谁看、素材从哪来">
+              <textarea
+                className="pl-area"
+                rows={2}
+                value={doc.topic.note}
+                onChange={(e) => patch("topic", { ...doc.topic, note: e.target.value })}
+              />
+            </Field>
+          )}
+
+          {!simple && (
+          <>
           <section className="pl-section">
             <div className="pl-section-head">
               <b>内容形式</b>
@@ -302,15 +362,17 @@ export function StageForm({ doc, stage, onChange, srtCount, cardCount }: StageFo
               onChange={(e) => patch("topic", { ...doc.topic, note: e.target.value })}
             />
           </Field>
-        </>
+          </>
+          )}
+        </div>
       )}
 
       {stage === "viewpoint" && (
-        <>
-          <Field
-            label="一句话观点"
-            hint="dbs-resonate:一篇只留一个核心主张。如果只能留一句,留哪一句?其他内容只是证据、案例、解释或行动建议"
-          >
+        <div
+          id="pl-focus-viewpoint"
+          className={`pl-focus-anchor${focusClass(graphFocus?.kind === "viewpoint")}`}
+        >
+          <Field label="核心观点" hint={simple ? "全片只留这一句" : "一篇只留一个核心主张"}>
             <textarea
               className="pl-area"
               rows={3}
@@ -326,8 +388,8 @@ export function StageForm({ doc, stage, onChange, srtCount, cardCount }: StageFo
             </ul>
           )}
           <div className="pl-field">
-            <span className="pl-label">观众看完做什么</span>
-            <span className="pl-hint">dbs-resonate:选一个主要动作,别全都要</span>
+            <span className="pl-label">看完希望观众</span>
+            {!simple && <span className="pl-hint">选一个主要动作</span>}
             <div className="pl-chips" role="radiogroup" aria-label="观众看完做什么">
               {GOALS.map((g) => {
                 const on = doc.viewpoint.goal === g.id;
@@ -348,31 +410,34 @@ export function StageForm({ doc, stage, onChange, srtCount, cardCount }: StageFo
               })}
             </div>
           </div>
-          <Field
-            label="红线"
-            hint="这一期不能说的话:平台规则、没核实的数字、容易引战的判断(dbs-content-risk-check)。跨框架的全局项,换框架不会丢"
-          >
-            <textarea
-              className="pl-area"
-              rows={6}
-              value={doc.viewpoint.redlines}
-              onChange={(e) => patch("viewpoint", { ...doc.viewpoint, redlines: e.target.value })}
-            />
-          </Field>
-        </>
+          {!simple && (
+            <Field label="红线" hint="不能说的话、没核实的数字">
+              <textarea
+                className="pl-area"
+                rows={4}
+                value={doc.viewpoint.redlines}
+                onChange={(e) => patch("viewpoint", { ...doc.viewpoint, redlines: e.target.value })}
+              />
+            </Field>
+          )}
+        </div>
       )}
 
       {stage === "proof" && (
         <>
-          <div className="pl-note">
-            观点写在上一步;这里只管它靠什么站住。查过但没找到的,写在最下面。
-          </div>
-          {doc.proof.items.map((it) => (
-            <div className="pl-card" key={it.id}>
-              <Field label="这条证据支撑哪个说法">
+          {!simple && (
+            <div className="pl-note">每条写清说法和来源；能核实就勾选。</div>
+          )}
+          {proofItems.map((it) => (
+            <div
+              className={`pl-card${focusClass(graphFocus?.kind === "proofItem" && graphFocus.ref === it.id)}`}
+              key={it.id}
+              id={`pl-focus-proof-${it.id}`}
+            >
+              <Field label={simple ? "说法" : "这条证据支撑哪个说法"}>
                 <input
                   className="pl-input"
-                  placeholder="例:新链接前 24 小时曝光低,和发布时段没关系"
+                  placeholder="你准备在片子里怎么讲"
                   value={it.claim}
                   onChange={(e) => setItem(it.id, { claim: e.target.value })}
                 />
@@ -380,23 +445,25 @@ export function StageForm({ doc, stage, onChange, srtCount, cardCount }: StageFo
               <Field label="来源">
                 <input
                   className="pl-input"
-                  placeholder="例:闲鱼官方公告 / 自己 3 条链接的实测 / 群里卖家反馈"
+                  placeholder="公告 / 实测 / 访谈"
                   value={it.source}
                   onChange={(e) => setItem(it.id, { source: e.target.value })}
                 />
               </Field>
               <div className="pl-row">
-                <select
-                  className="pl-input"
-                  value={it.kind}
-                  onChange={(e) => setItem(it.id, { kind: e.target.value as EvidenceKind })}
-                >
-                  {EVIDENCE_KINDS.map((k) => (
-                    <option key={k.id} value={k.id}>
-                      {k.name}
-                    </option>
-                  ))}
-                </select>
+                {!simple && (
+                  <select
+                    className="pl-input"
+                    value={it.kind}
+                    onChange={(e) => setItem(it.id, { kind: e.target.value as EvidenceKind })}
+                  >
+                    {EVIDENCE_KINDS.map((k) => (
+                      <option key={k.id} value={k.id}>
+                        {k.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <label className="pl-check">
                   <input
                     type="checkbox"
@@ -413,21 +480,25 @@ export function StageForm({ doc, stage, onChange, srtCount, cardCount }: StageFo
             </div>
           ))}
           <button className="pl-btn" onClick={addItem}>
-            + 加一条证据
+            + 证据
           </button>
-          <Field label="还缺什么" hint="查过但没找到的也写在这,别到拍的时候才发现">
-            <textarea
-              className="pl-area"
-              rows={4}
-              value={doc.proof.gaps}
-              onChange={(e) => patch("proof", { ...doc.proof, gaps: e.target.value })}
-            />
-          </Field>
+          {!simple && (
+            <Field label="还缺什么">
+              <textarea
+                className="pl-area"
+                rows={3}
+                value={doc.proof.gaps}
+                onChange={(e) => patch("proof", { ...doc.proof, gaps: e.target.value })}
+              />
+            </Field>
+          )}
         </>
       )}
 
       {stage === "script" && (
         <>
+          {!simple && (
+          <>
           <div className="pl-row">
             <Field label="内容框架" hint="不选也能写:自由分段,关卡不拦">
               <select
@@ -493,61 +564,65 @@ export function StageForm({ doc, stage, onChange, srtCount, cardCount }: StageFo
               </button>
             </div>
           )}
+          </>
+          )}
 
-          {doc.script.segments.map((seg, i) => {
+          {scriptSegments.map((seg, i) => {
+            const fullIndex = doc.script.segments.findIndex((s) => s.id === seg.id);
+            const segIndex = fullIndex >= 0 ? fullIndex : i;
             const slot = fw?.slots.find((s) => s.id === seg.slotId);
-            const prevQuestion = i > 0 ? doc.script.segments[i - 1].nextQuestion.trim() : "";
+            const prevQuestion =
+              segIndex > 0 ? doc.script.segments[segIndex - 1].nextQuestion.trim() : "";
             const draftHits = checkDraft(seg.draft);
             return (
-              <div className="pl-card" key={seg.id}>
+              <div
+                className={`pl-card${focusClass(graphFocus?.kind === "segment" && graphFocus.ref === seg.id)}`}
+                key={seg.id}
+                id={`pl-focus-segment-${seg.id}`}
+              >
                 <div className="pl-row">
-                  <span className="pl-idx">{i + 1}</span>
-                  <select
-                    className="pl-input"
-                    value={seg.slotId}
-                    onChange={(e) => setSegment(seg.id, { slotId: e.target.value })}
-                  >
-                    <option value="">不绑槽位</option>
-                    {fw?.slots.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                        {s.required ? "" : "(可选)"}
-                      </option>
-                    ))}
-                  </select>
+                  <span className="pl-idx">{segIndex + 1}</span>
                   <input
                     className="pl-input"
-                    placeholder="这一段叫什么"
+                    placeholder="段名"
                     value={seg.title}
                     onChange={(e) => setSegment(seg.id, { title: e.target.value })}
                   />
-                  <select
-                    className="pl-input"
-                    aria-label="段落功能"
-                    value={seg.role ?? ""}
-                    onChange={(e) =>
-                      setSegment(seg.id, { role: (e.target.value || undefined) as SegmentRole | undefined })
-                    }
-                  >
-                    <option value="">功能:没定</option>
-                    {ROLES.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name}
-                      </option>
-                    ))}
-                  </select>
-                  <button className="pl-btn pl-btn--ghost" onClick={() => moveSegment(i, -1)}>
+                  {!simple && (
+                    <select
+                      className="pl-input"
+                      value={seg.slotId}
+                      onChange={(e) => setSegment(seg.id, { slotId: e.target.value })}
+                    >
+                      <option value="">不绑槽位</option>
+                      {fw?.slots.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  <button className="pl-btn pl-btn--ghost" onClick={() => moveSegment(segIndex, -1)}>
                     ↑
                   </button>
-                  <button className="pl-btn pl-btn--ghost" onClick={() => moveSegment(i, 1)}>
+                  <button className="pl-btn pl-btn--ghost" onClick={() => moveSegment(segIndex, 1)}>
                     ↓
                   </button>
                   <button className="pl-btn pl-btn--ghost" onClick={() => removeSegment(seg.id)}>
-                    删掉
+                    删
                   </button>
                 </div>
 
-                {slot && (
+                <Field label={simple ? "口播草稿" : "草稿"}>
+                  <textarea
+                    className="pl-area"
+                    rows={simple ? 8 : 4}
+                    value={seg.draft}
+                    onChange={(e) => setSegment(seg.id, { draft: e.target.value })}
+                  />
+                </Field>
+
+                {!simple && slot && (
                   <div className="pl-ref">
                     <div>
                       <b>任务</b> {slot.task} · <b>占比</b> {slot.share}
@@ -563,7 +638,7 @@ export function StageForm({ doc, stage, onChange, srtCount, cardCount }: StageFo
                     </div>
                   </div>
                 )}
-                {!slot && seg.task && (
+                {!simple && !slot && seg.task && (
                   <div className="pl-ref">
                     <div>
                       <b>句式</b> {seg.task}
@@ -571,8 +646,10 @@ export function StageForm({ doc, stage, onChange, srtCount, cardCount }: StageFo
                   </div>
                 )}
 
+                {!simple && (
+                  <>
                 {!seg.slotId && (
-                  <Field label="为什么这一段不落在槽位上" hint="偏离框架是允许的,但要写清楚">
+                  <Field label="偏离槽位的原因">
                     <input
                       className="pl-input"
                       value={seg.why}
@@ -582,28 +659,27 @@ export function StageForm({ doc, stage, onChange, srtCount, cardCount }: StageFo
                 )}
                 {prevQuestion && (
                   <div className="pl-continue">
-                    <span className="pl-hint">上一段留下的问题:{prevQuestion}</span>
-                    <span className="pl-flex" />
+                    <span className="pl-hint">上段遗留:{prevQuestion}</span>
                     {prevQuestion !== seg.question.trim() && (
                       <button
                         type="button"
                         className="pl-btn pl-btn--ghost"
                         onClick={() => setSegment(seg.id, { question: prevQuestion })}
                       >
-                        填到这里
+                        承接
                       </button>
                     )}
                   </div>
                 )}
-                <Field label="这一段在回答观众心里的哪个问题">
+                <Field label="本段回答的问题">
                   <input
                     className="pl-input"
                     value={seg.question}
                     onChange={(e) => setSegment(seg.id, { question: e.target.value })}
                   />
                 </Field>
-                {i < doc.script.segments.length - 1 && (
-                  <Field label="讲完这段,观众会接着问什么" hint="下一段就是来回答它的">
+                {segIndex < doc.script.segments.length - 1 && (
+                  <Field label="留给下一段的问题">
                     <input
                       className="pl-input"
                       value={seg.nextQuestion}
@@ -611,21 +687,8 @@ export function StageForm({ doc, stage, onChange, srtCount, cardCount }: StageFo
                     />
                   </Field>
                 )}
-                <Field
-                  label="草稿"
-                  hint={
-                    i === 0
-                      ? "开头 = 话题 + Hook + 可信度(dbs-hook):5 秒内独立成立,不假设看了标题,留悬念"
-                      : undefined
-                  }
-                >
-                  <textarea
-                    className="pl-area"
-                    rows={4}
-                    value={seg.draft}
-                    onChange={(e) => setSegment(seg.id, { draft: e.target.value })}
-                  />
-                </Field>
+                  </>
+                )}
                 {draftHits.length > 0 && (
                   <ul className="pl-flowhints">
                     {draftHits.map((h, k) => (
@@ -633,12 +696,12 @@ export function StageForm({ doc, stage, onChange, srtCount, cardCount }: StageFo
                     ))}
                   </ul>
                 )}
-                {seg.draft.trim().length >= 10 && draftHits.length === 0 && (
-                  <div className="pl-hint pl-hint--ok">口播体检通过(dbs-script-flow):没发现超过 30 字的长句或书面连接词</div>
+                {!simple && seg.draft.trim().length >= 10 && draftHits.length === 0 && (
+                  <div className="pl-hint pl-hint--ok">口播体检通过</div>
                 )}
-                {i === 0 && (
+                {!simple && segIndex === 0 && (
                   <details className="pl-hook">
-                    <summary>开头自检(dbs-hook):6 项</summary>
+                    <summary>开头自检 6 项</summary>
                     <ul className="pl-issues">
                       <li>独立性:不看标题,能理解吗?</li>
                       <li>Hook:前 5 秒有抓手吗?数据 / 金句 / 反差 / 痛点</li>
@@ -653,17 +716,27 @@ export function StageForm({ doc, stage, onChange, srtCount, cardCount }: StageFo
             );
           })}
           <button className="pl-btn" onClick={addSegment}>
-            + 加一段
+            + 段落
           </button>
         </>
       )}
 
       {stage === "voiceover" && (
-        <>
-          <Field label="口播稿" hint="能直接念的全文。定稿在成片之前,发布文案在成片之后">
+        <div
+          id="pl-focus-voiceover"
+          className={`pl-focus-anchor${focusClass(graphFocus?.kind === "voiceover")}`}
+        >
+          <div className="pl-row">
+            <span className="pl-hint">段落合成 {composeVoiceoverText(doc).length} 字</span>
+            <span className="pl-flex" />
+            <button type="button" className="pl-btn" onClick={() => onChange(syncVoiceoverFromSegments(doc))}>
+              从段落合成
+            </button>
+          </div>
+          <Field label="全文口播" hint="可直接提词器念">
             <textarea
               className="pl-area pl-area--tall"
-              rows={18}
+              rows={simple ? 12 : 18}
               value={doc.voiceover.text}
               onChange={(e) => patch("voiceover", { text: e.target.value })}
             />
@@ -675,7 +748,7 @@ export function StageForm({ doc, stage, onChange, srtCount, cardCount }: StageFo
               ))}
             </ul>
           )}
-        </>
+        </div>
       )}
 
       {stage === "subtitle" && (

@@ -1,8 +1,8 @@
 import dagre from "@dagrejs/dagre";
 import type { PipelineGraphNode } from "./types";
 
-const NODE_W = 200;
-const NODE_H = 72;
+const NODE_W = 224;
+const NODE_H = 156;
 
 /** 给一批还没有坐标的节点做从左到右分层布局。 */
 export function layoutNodes(

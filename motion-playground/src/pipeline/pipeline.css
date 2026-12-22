@@ -375,7 +375,8 @@
   box-sizing: border-box;
 }
 .pl-page-body.is-graph,
-.pl-page-body.is-split {
+.pl-page-body.is-split,
+.pl-page-body.is-form {
   width: 80%;
   max-width: 1680px;
   margin: 0 auto;
@@ -895,7 +896,17 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+}
+.pl-graph-toolbar > .pl-hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.pl-graph-toolbar > .pl-flex {
+  display: none;
 }
 .pl-graph-canvas {
   position: relative;
@@ -927,6 +938,239 @@
   --xy-edge-stroke: var(--hairline-strong);
   --xy-node-border: var(--hairline);
   --xy-background-color: transparent;
+}
+.pl-graph-canvas .react-flow__node {
+  cursor: grab;
+}
+.pl-graph-canvas .react-flow__node.dragging {
+  cursor: grabbing;
+  z-index: 30 !important;
+}
+.pl-graph-canvas .react-flow__node.dragging .pl-gnode {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--hairline));
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--ink) 16%, transparent);
+}
+.pl-script-view-switch {
+  display: inline-flex;
+  gap: 6px;
+}
+.pl-script-view-switch .pl-btn.is-on {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.pl-graph-canvas.is-progress {
+  display: flex;
+  overflow: auto;
+  padding: 16px 18px 20px;
+  background: color-mix(in srgb, var(--bg-panel) 92%, var(--accent) 4%);
+}
+.pl-script-progress {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.pl-script-progress.is-empty {
+  justify-content: center;
+}
+.pl-script-progress-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+.pl-script-progress-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.pl-script-progress-title b {
+  font-size: 14px;
+}
+.pl-script-progress-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+.pl-script-progress-meta .is-warn {
+  color: var(--danger);
+}
+.pl-script-progress-meta .is-ok {
+  color: var(--accent);
+}
+.pl-script-progress-meta .pl-btn {
+  padding: 2px 8px;
+  font-size: 11px;
+}
+.pl-script-progress-track {
+  display: flex;
+  gap: 4px;
+}
+.pl-script-progress-seg {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 28px;
+  padding: 0 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  border: 1px solid var(--hairline-strong);
+  background: var(--fill-subtle);
+  color: var(--ink-muted);
+  font: inherit;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.pl-script-progress-seg:hover {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.pl-script-progress-seg.is-done {
+  background: color-mix(in srgb, var(--accent) 24%, var(--bg-panel));
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--hairline-strong));
+  color: var(--ink);
+}
+.pl-script-progress-seg.is-on {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 28%, transparent);
+  border-color: var(--accent);
+}
+.pl-script-progress-seg.is-warn {
+  border-color: color-mix(in srgb, var(--danger) 65%, var(--hairline-strong));
+}
+.pl-script-progress-seg.is-done.is-warn {
+  background: color-mix(in srgb, var(--danger) 16%, var(--bg-panel));
+}
+.pl-script-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pl-script-step {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: var(--bg-panel);
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 5%, transparent);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.pl-script-step:hover {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--hairline));
+}
+.pl-script-step.is-on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.pl-script-step.is-warn:not(.is-on) {
+  border-color: color-mix(in srgb, var(--danger) 45%, var(--hairline));
+}
+.pl-script-step-no {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--fill-subtle);
+  color: var(--ink-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.pl-script-step.is-done .pl-script-step-no {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.pl-script-step-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.pl-script-step-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 10px;
+  color: var(--ink-muted);
+}
+.pl-script-step-meta em {
+  font-style: normal;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--fill-subtle);
+  color: var(--ink-muted);
+}
+.pl-script-step-ok {
+  color: var(--accent);
+}
+.pl-script-step-todo {
+  color: var(--ink-faint);
+}
+.pl-script-step-alert {
+  color: var(--danger);
+}
+.pl-script-step-main b {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pl-script-step-q,
+.pl-script-step-next {
+  display: block;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pl-script-step-next {
+  color: var(--ink-faint);
+}
+.pl-script-step-next.is-warn {
+  color: var(--danger);
+}
+.pl-script-progress-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 240px;
+  text-align: center;
+  color: var(--ink-muted);
+  padding: 24px;
+}
+.pl-script-progress-empty b {
+  color: var(--ink);
+  font-size: 14px;
 }
 .pl-gnode-handle {
   width: 8px;
@@ -1175,6 +1419,15 @@
 }
 .pl-stage-workspace.is-node-focus {
   grid-template-columns: minmax(0, 0.52fr) minmax(300px, 0.48fr);
+}
+.pl-stage-workspace.is-form {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pl-stage-workspace.is-form .pl-stage-form-pane {
+  max-height: none;
+  overflow: visible;
+  padding: 18px 20px 22px;
+  font-size: 13px;
 }
 .pl-link-btn {
   border: none;

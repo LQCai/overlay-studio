@@ -60,13 +60,14 @@ export function PipelinePage({
   const prev = idx > 0 ? tabs[idx - 1] : null;
   const next = idx < tabs.length - 1 ? tabs[idx + 1] : null;
   const target = nextStageOf(active);
+  const hasGraph = active === "proof" || active === "script";
 
   const graphFocus = useMemo(() => {
-    if (!doc || !selectedGraphId) return null;
+    if (!doc || !selectedGraphId || !hasGraph) return null;
     const node = doc.graph?.nodes.find((n) => n.id === selectedGraphId);
     if (!node) return null;
     return graphSelectionToFormFocus(selectedGraphId, nodeLabel(doc, node), active);
-  }, [doc, selectedGraphId, active]);
+  }, [doc, selectedGraphId, active, hasGraph]);
 
   const formStage: StageId = graphFocus?.stage ?? active;
   const formTab = tabs.find((s) => s.id === formStage) ?? current;
@@ -127,7 +128,7 @@ export function PipelinePage({
       {!doc ? (
         <div className="pl-page-empty">{status === "loading" ? "载入中…" : "没有打开工程"}</div>
       ) : (
-        <div className="pl-page-body is-graph is-split">
+        <div className={`pl-page-body${hasGraph ? " is-graph is-split" : " is-form"}`}>
           <nav className="pl-nav pl-nav--page">
             {tabs.map((s, i) => (
               <button
@@ -178,16 +179,20 @@ export function PipelinePage({
             <span className="pl-hint"> — {current.hint}</span>
           </h2>
 
-          <div className={`pl-stage-workspace${selectedGraphId ? " is-node-focus" : ""}`}>
-            <PipelineGraph
-              doc={doc}
-              stage={active}
-              onChange={onChange}
-              selectedId={selectedGraphId}
-              onSelectNode={setSelectedGraphId}
-            />
+          <div
+            className={`pl-stage-workspace${hasGraph ? "" : " is-form"}${hasGraph && selectedGraphId ? " is-node-focus" : ""}`}
+          >
+            {hasGraph && (
+              <PipelineGraph
+                doc={doc}
+                stage={active}
+                onChange={onChange}
+                selectedId={selectedGraphId}
+                onSelectNode={setSelectedGraphId}
+              />
+            )}
             <aside className="pl-stage-form-pane" aria-label="编辑区">
-              {formStage !== active && (
+              {hasGraph && formStage !== active && (
                 <p className="pl-form-cross-hint">
                   正在编辑「{formTab.title}」
                   <button type="button" className="pl-link-btn" onClick={() => goStage(formStage)}>
@@ -218,6 +223,7 @@ export function PipelinePage({
               )}
 
               <StageForm
+                key={formStage}
                 doc={doc}
                 stage={formStage}
                 onChange={onChange}
@@ -225,7 +231,7 @@ export function PipelinePage({
                 cardCount={cardCount}
                 graphFocus={graphFocus}
                 compact
-                nodeFocusOnly={Boolean(selectedGraphId)}
+                nodeFocusOnly={hasGraph && Boolean(selectedGraphId)}
               />
             </aside>
           </div>

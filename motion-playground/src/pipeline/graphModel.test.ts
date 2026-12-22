@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {
   addIdeaNode,
   addRelatesEdge,
+  applyNodePositions,
   buildFlowForStage,
   ensureGraph,
   removeGraphNode,
@@ -42,6 +43,38 @@ function baseDoc(): PipelineDoc {
 const synced = ensureGraph(baseDoc());
 assert.ok(synced.graph!.nodes.length >= 8, "系统节点应齐全");
 assert.ok(synced.graph!.nodes.some((n) => n.id === segmentNodeId("seg-1")));
+assert.equal(ensureGraph(synced), synced, "已同步的图谱再次 ensureGraph 应返回同一份文档");
+
+const moved = applyNodePositions(
+  synced,
+  new Map([[segmentNodeId("seg-1"), { x: 321, y: 456 }]]),
+);
+assert.equal(ensureGraph(moved), moved, "只改了坐标时 ensureGraph 不应重置节点");
+assert.equal(moved.graph!.nodes.find((n) => n.id === segmentNodeId("seg-1"))!.x, 321);
+
+// 新段落还没进旧图谱时，规范化后拖拽坐标也要能留住（不再回弹到布局位置）
+const withNewSeg = baseDoc();
+withNewSeg.graph = synced.graph;
+withNewSeg.script.segments.push({
+  id: "seg-3",
+  slotId: "",
+  title: "第三段",
+  task: "",
+  question: "Q3",
+  nextQuestion: "",
+  why: "",
+  draft: "",
+});
+const normalizedNew = ensureGraph(withNewSeg);
+const newSegId = segmentNodeId("seg-3");
+assert.ok(normalizedNew.graph!.nodes.some((n) => n.id === newSegId));
+const movedNew = applyNodePositions(normalizedNew, new Map([[newSegId, { x: 900, y: 800 }]]));
+const afterNew = ensureGraph(movedNew);
+assert.equal(afterNew, movedNew);
+assert.deepEqual(
+  { x: afterNew.graph!.nodes.find((n) => n.id === newSegId)!.x, y: afterNew.graph!.nodes.find((n) => n.id === newSegId)!.y },
+  { x: 900, y: 800 },
+);
 
 let withIdea = addIdeaNode(synced);
 const ideaId = withIdea.graph!.nodes.find((n) => n.kind === "idea")!.id;

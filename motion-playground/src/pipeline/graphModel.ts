@@ -53,10 +53,6 @@ const clip = (s: string, n = 48) => {
   return `${t.slice(0, n)}…`;
 };
 
-function emptyGraph(): PipelineGraph {
-  return { version: 1, nodes: [], edges: [] };
-}
-
 function requiredSystemNodes(doc: PipelineDoc): Omit<PipelineGraphNode, "x" | "y">[] {
   const nodes: Omit<PipelineGraphNode, "x" | "y">[] = [];
   for (const stage of WRITING_STAGE_IDS) {
@@ -135,26 +131,39 @@ function layoutSpecEdges(doc: PipelineDoc): { source: string; target: string }[]
   return derivedEdges(doc).map((e) => ({ source: e.source, target: e.target }));
 }
 
-/** 补齐系统节点与坐标,删掉已无 ref 的节点,保留 idea 与用户边。 */
+/** 补齐系统节点与坐标,删掉已无 ref 的节点,保留 idea 与用户边。重复调用时若结构没变返回原对象。 */
 export function ensureGraph(doc: PipelineDoc): PipelineDoc {
-  const prev = doc.graph ?? emptyGraph();
+  const prev = doc.graph;
+  const prevNodes = prev?.nodes ?? [];
+  const prevEdges = prev?.edges ?? [];
   const required = requiredSystemNodes(doc);
+  let changed = !prev;
   const kept: PipelineGraphNode[] = [];
 
-  const byId = new Map(prev.nodes.map((n) => [n.id, n]));
+  const byId = new Map(prevNodes.map((n) => [n.id, n]));
+  if (byId.size !== prevNodes.length) changed = true;
+  const keptIds = new Set<string>();
   const isNew = new Set<string>();
   for (const spec of required) {
     const old = byId.get(spec.id);
-    if (!old) isNew.add(spec.id);
-    kept.push(
-      old ? { ...old, kind: spec.kind, ref: spec.ref } : { ...spec, x: 0, y: 0 },
-    );
+    if (!old) {
+      changed = true;
+      isNew.add(spec.id);
+      kept.push({ ...spec, x: 0, y: 0 });
+    } else {
+      const sameShape = old.kind === spec.kind && old.ref === spec.ref;
+      if (!sameShape) changed = true;
+      kept.push(sameShape ? old : { ...old, kind: spec.kind, ref: spec.ref });
+    }
+    keptIds.add(spec.id);
   }
-  const keptIds = new Set(kept.map((n) => n.id));
-  for (const n of prev.nodes) {
-    if ((n.kind === "idea" || n.kind === "branch") && !keptIds.has(n.id)) {
+  for (const n of prevNodes) {
+    if (keptIds.has(n.id)) continue;
+    if (n.kind === "idea" || n.kind === "branch") {
       kept.push(n);
       keptIds.add(n.id);
+    } else {
+      changed = true;
     }
   }
 
@@ -167,14 +176,28 @@ export function ensureGraph(doc: PipelineDoc): PipelineDoc {
         if (L) kept[i] = { ...kept[i], x: L.x, y: L.y };
       }
     }
+    changed = true;
   } else if (kept.every((n) => n.x === 0 && n.y === 0)) {
     const laid = layoutNodes(kept, layoutSpecEdges(doc));
     for (let i = 0; i < kept.length; i++) {
       kept[i] = { ...kept[i], ...laid[i] };
     }
+    changed = true;
   }
 
-  const userEdges = prev.edges.filter((e) => e.user);
+  const userEdges = prevEdges.filter((e) => e.user);
+  if (userEdges.length !== prevEdges.length) changed = true;
+  if (prevNodes.length !== kept.length) changed = true;
+  else {
+    for (let i = 0; i < kept.length; i++) {
+      if (prevNodes[i] !== kept[i]) {
+        changed = true;
+        break;
+      }
+    }
+  }
+
+  if (!changed) return doc;
   return {
     ...doc,
     graph: { version: 1, nodes: kept, edges: userEdges },

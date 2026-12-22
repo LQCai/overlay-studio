@@ -41,6 +41,13 @@ const materialState = (n: number) =>
       ? "偏少,开头的冲击力会受限;再翻翻数据和故事"
       : "还没盘。dbs-hook:没有素材写不出好开头,先回去补";
 
+const ADVANCED_LABELS: Partial<Record<StageId, string>> = {
+  topic: "高级：内容形式 / JTBD / 素材 / 逻辑链",
+  viewpoint: "高级：红线与边界",
+  proof: "高级：证据类型 / 缺口 / 写法提示",
+  script: "高级：框架 / 开场 / 段落槽位",
+};
+
 interface StageFormProps {
   doc: PipelineDoc;
   stage: StageId;
@@ -65,7 +72,8 @@ export function StageForm({
   nodeFocusOnly = false,
 }: StageFormProps) {
   const [pro, setPro] = useState(false);
-  const simple = compact && !pro;
+  const advancedLabel = compact ? ADVANCED_LABELS[stage] : undefined;
+  const simple = compact && !(pro && advancedLabel);
   const proofItems = doc.proof.items.filter(
     (it) => !nodeFocusOnly || graphFocus?.kind !== "proofItem" || graphFocus.ref === it.id,
   );
@@ -203,9 +211,14 @@ export function StageForm({
 
   return (
     <>
-      {compact && (
-        <button type="button" className="pl-btn pl-btn--ghost pl-pro-toggle" onClick={() => setPro((v) => !v)}>
-          {pro ? "收起高级字段" : "高级：框架 / JTBD / 素材 / 逻辑链"}
+      {advancedLabel && (
+        <button
+          type="button"
+          className="pl-btn pl-btn--ghost pl-pro-toggle"
+          aria-expanded={pro}
+          onClick={() => setPro((v) => !v)}
+        >
+          {pro ? "收起高级字段" : advancedLabel}
         </button>
       )}
 

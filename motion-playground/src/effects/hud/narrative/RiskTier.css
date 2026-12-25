@@ -1,0 +1,72 @@
+/* ── risk-tier 风险分级轨道 ── */
+.nv-rt-plate {
+  position: relative;
+  width: 580px;
+  max-width: var(--nv-max-plate-w, 580px);
+  background: var(--nv-plate);
+  border: 1px solid var(--nv-line);
+  border-radius: 22px;
+  box-shadow: var(--nv-shadow);
+  padding: 26px 30px 28px;
+}
+.nv-rt-row { margin-top: 22px; }
+.nv-rt-row:first-of-type { margin-top: 6px; }
+.nv-rt-head { display: flex; align-items: center; gap: 12px; margin-bottom: 26px; }
+.nv-rt-name { font-size: 24px; font-weight: 800; white-space: nowrap; }
+.nv-rt-push {
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--hud-acc);
+  color: #14110e;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  transform-origin: left center;
+}
+.nv-rt-track {
+  position: relative;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--nv-sub);
+  border: 1px solid var(--nv-line);
+}
+.nv-rt-fill { display: block; height: 100%; border-radius: 999px; background: var(--nv-muted); }
+.nv-rt-fill.is-low { background: color-mix(in srgb, var(--hud-acc) 55%, var(--nv-plate-solid)); }
+.nv-rt-fill.is-high { background: var(--hud-acc); }
+.nv-rt-mark {
+  position: absolute;
+  top: -6px;
+  bottom: -6px;
+  width: 2px;
+  background: var(--nv-faint);
+}
+.nv-rt-mark em {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  transform: translateX(-50%);
+  margin-bottom: 4px;
+  font-style: normal;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--nv-muted);
+  white-space: nowrap;
+}
+.nv-rt-outs { display: flex; gap: 10px; margin-top: 14px; }
+.nv-rt-out {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--nv-line);
+  background: var(--nv-sub);
+  color: var(--nv-faint);
+  font-size: 18px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.nv-rt-out.is-on {
+  border-color: var(--hud-acc);
+  background: color-mix(in srgb, var(--hud-acc) 20%, var(--nv-plate-solid));
+  color: var(--nv-ink);
+}
+.nv-rt-note { margin-top: 16px; font-size: 18px; color: var(--nv-muted); }

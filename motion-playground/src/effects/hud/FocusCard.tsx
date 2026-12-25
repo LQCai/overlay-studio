@@ -37,6 +37,8 @@ export interface FocusCardParams {
   /** 口播框大小(px) */
   camW?: number;
   camH?: number;
+  /** 口播框形状:圆角矩形 / 圆形(横版生效;竖版恒为 9:16 口播窗) */
+  camShape?: "rect" | "circle";
   offsetX?: number;
   offsetY?: number;
   /** 眉题(精修版):要点上方的一行小字,留空不显示 */
@@ -457,6 +459,7 @@ export const focusCardDef: EffectDef<FocusCardParams> = {
     camDY: 0,
     camW: 700,
     camH: 700,
+    camShape: "rect",
     eyebrow: "这一段 · 重点",
     camSize: 100,
     ...OFFSET_DEFAULTS,
@@ -493,6 +496,15 @@ export const focusCardDef: EffectDef<FocusCardParams> = {
     { key: "camDY", label: "口播框垂直移动", type: "range", min: -400, max: 600, step: 10, unit: "px" },
     { key: "camW", label: "口播框宽", type: "range", min: 300, max: 1200, step: 10, unit: "px" },
     { key: "camH", label: "口播框高", type: "range", min: 300, max: 1000, step: 10, unit: "px" },
+    {
+      key: "camShape",
+      label: "口播框形状",
+      type: "select",
+      options: [
+        { label: "圆角矩形", value: "rect" },
+        { label: "圆形(取短边,横版生效)", value: "circle" },
+      ],
+    },
     { key: "camSize", label: "口播框大小(精修版生效)", type: "range", min: 60, max: 160, step: 1, unit: "%" },
     { key: "eyebrow", label: "眉题(精修版,留空不显示)", type: "text" },
     ...OFFSET_CONTROLS,

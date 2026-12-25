@@ -1,0 +1,70 @@
+/* ── era-stamp 时代印章 ── */
+.nv-es-plate {
+  position: relative;
+  width: 580px;
+  max-width: var(--nv-max-plate-w, 580px);
+  background: var(--nv-plate);
+  border: 1px solid var(--nv-line);
+  border-radius: 22px;
+  box-shadow: var(--nv-shadow);
+  padding: 26px 30px 28px;
+}
+.nv-es-title {
+  display: flex;
+  margin-top: 16px;
+  padding-bottom: 4px;
+  font-size: 84px;
+  font-weight: 900;
+  line-height: 1.12;
+  letter-spacing: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.nv-es-ch { display: inline-block; }
+.nv-es-stampwrap {
+  position: absolute;
+  right: -24px;
+  top: -28px;
+  width: 128px;
+  height: 128px;
+  pointer-events: none;
+}
+.nv-es-stamp {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 6px solid var(--hud-acc);
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--hud-acc) 14%, var(--nv-plate-solid));
+  color: var(--hud-acc);
+  font-size: 68px;
+  font-weight: 900;
+  line-height: 1;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+}
+.nv-es-stamp::after {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border: 2px solid var(--hud-acc);
+  border-radius: 14px;
+  opacity: 0.65;
+}
+.nv-es-wave {
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--hud-acc);
+  border-radius: 22px;
+}
+.nv-es-foot { display: flex; align-items: center; gap: 12px; margin-top: 20px; }
+.nv-es-bub {
+  flex: none;
+  width: 34px;
+  height: 24px;
+  border-radius: 12px 12px 12px 4px;
+  background: var(--nv-sub);
+  border: 1px solid var(--nv-line);
+}
+.nv-es-note { font-size: 26px; font-weight: 700; color: var(--nv-muted); white-space: nowrap; }

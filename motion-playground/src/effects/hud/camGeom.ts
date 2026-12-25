@@ -13,6 +13,8 @@ export interface FocusCamGeomInput {
   camDY?: number;
   camW?: number;
   camH?: number;
+  /** 口播框形状:圆角矩形(默认)/ 圆形(框收成正方,圆角 = 半边长) */
+  camShape?: "rect" | "circle";
 }
 
 const CHAPTER_BAR_H = 48;
@@ -67,13 +69,18 @@ export function focusCamGeom(p: FocusCamGeomInput, ratio?: string) {
   const w = camW ? Math.round(camW * rx) : refW;
   const h = camH ? Math.round(camH * ry) : Math.round(700 * ry);
   const inset = Math.max(margin - 10, Math.round(110 * rx));
-  const x = (p.side ?? "left") === "right" ? SW - inset - w : inset;
+  const right = (p.side ?? "left") === "right";
+  const x = right ? SW - inset - w : inset;
+  const box = { x: x + dx, y: y + dy, w, h, r: Math.round(36 * Math.min(rx, ry)) };
+  if (p.camShape !== "circle") return box;
+  // 圆形:取短边收成正方,贴住靠画面外侧的那条边,圆角 = 半边长(竖版不套用,保持 9:16 口播窗)
+  const side = Math.min(box.w, box.h);
   return {
-    x: x + dx,
-    y: y + dy,
-    w,
-    h,
-    r: Math.round(36 * Math.min(rx, ry)),
+    x: right ? box.x + box.w - side : box.x,
+    y: box.y + (box.h - side) / 2,
+    w: side,
+    h: side,
+    r: Math.round(side / 2),
   };
 }
 
@@ -108,7 +115,7 @@ export function focusCamBox(p: FocusCamAtInput, ratio?: string) {
       ? B.x + B.w - w
       : B.x;
   const y = Math.max(30, Math.min(SH - 30 - h, B.y + (B.h - h) / 2));
-  return { x, y, w, h, r: B.r };
+  return { x, y, w, h, r: p.camShape === "circle" ? Math.round(Math.min(w, h) / 2) : B.r };
 }
 
 const fcSeg = (t: number, a: number, b: number) => (t <= a ? 0 : t >= b ? 1 : (t - a) / (b - a));

@@ -45,6 +45,9 @@ import { decodeBadgeDef } from "./hud/narrative/DecodeBadge";
 import { nodeTimelineDef } from "./hud/narrative/NodeTimeline";
 import { terminalFormulaDef } from "./hud/narrative/TerminalFormula";
 import { outroFollowDef } from "./hud/narrative/OutroFollow";
+import { riskScanDef } from "./hud/narrative/RiskScan";
+import { riskTierDef } from "./hud/narrative/RiskTier";
+import { eraStampDef } from "./hud/narrative/EraStamp";
 import { withBreath } from "./breath";
 
 /** 按用途分组:同组内是"同一类需求的可选项",挑一张用即可 */
@@ -66,7 +69,7 @@ export const EFFECT_GROUPS: EffectGroup[] = [
   },
   {
     title: "数据指标",
-    effects: [ringMetricDef, odometerDef, bubbleZeroDef, bubbleWallDef, flowRiverDef, rankBarsDef, growthCurveDef, growthBarsDef, donutSplitDef, waterfallBridgeDef, radarProfileDef, waffleFillDef],
+    effects: [ringMetricDef, odometerDef, bubbleZeroDef, bubbleWallDef, flowRiverDef, rankBarsDef, growthCurveDef, growthBarsDef, donutSplitDef, waterfallBridgeDef, radarProfileDef, waffleFillDef, riskTierDef],
   },
   {
     title: "对比取舍",
@@ -74,7 +77,7 @@ export const EFFECT_GROUPS: EffectGroup[] = [
   },
   {
     title: "金句观点",
-    effects: [quoteLockupDef, punchPillDef],
+    effects: [quoteLockupDef, punchPillDef, eraStampDef],
   },
   {
     title: "步骤流程",
@@ -82,7 +85,7 @@ export const EFFECT_GROUPS: EffectGroup[] = [
   },
   {
     title: "教程标注",
-    effects: [termCardDef, uiCalloutDef, searchMissDef, feedMissDef, phonePuzzledDef, actionTripleDef],
+    effects: [termCardDef, uiCalloutDef, searchMissDef, feedMissDef, phonePuzzledDef, actionTripleDef, riskScanDef],
   },
   {
     title: "文字进场",

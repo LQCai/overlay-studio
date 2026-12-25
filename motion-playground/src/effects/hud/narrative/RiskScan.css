@@ -1,0 +1,74 @@
+/* ── risk-scan 风险扫描命中 ── */
+.nv-rs-plate {
+  position: relative;
+  width: 580px;
+  max-width: var(--nv-max-plate-w, 580px);
+  background: var(--nv-plate);
+  border: 1px solid var(--nv-line);
+  border-radius: 22px;
+  box-shadow: var(--nv-shadow);
+  padding: 26px 30px 28px;
+}
+.nv-rs-grid { position: relative; display: grid; gap: 12px; }
+.nv-rs-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 84px;
+  border-radius: 14px;
+  background: var(--nv-sub);
+  border: 1px solid var(--nv-line);
+  font-size: 26px;
+  font-weight: 700;
+}
+.nv-rs-cell.is-hit {
+  background: color-mix(in srgb, var(--hud-acc) 22%, var(--nv-plate-solid));
+  border-color: var(--hud-acc);
+  box-shadow: 0 0 0 2px var(--hud-acc), 0 0 24px color-mix(in srgb, var(--hud-acc) 40%, transparent);
+}
+.nv-rs-name { white-space: nowrap; }
+.nv-rs-tick {
+  position: absolute;
+  right: 12px;
+  top: 8px;
+  font-style: normal;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--nv-muted);
+}
+.nv-rs-tag {
+  position: absolute;
+  left: 12px;
+  top: -12px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--hud-acc);
+  color: #14110e;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.nv-rs-beam {
+  position: absolute;
+  left: -6px;
+  right: -6px;
+  height: 3px;
+  background: linear-gradient(90deg, transparent, var(--hud-acc), transparent);
+  box-shadow: 0 0 18px var(--hud-acc);
+  pointer-events: none;
+}
+.nv-rs-meter { display: flex; align-items: center; gap: 14px; margin-top: 22px; }
+.nv-rs-mlabel { font-size: 18px; font-weight: 700; color: var(--nv-muted); white-space: nowrap; }
+.nv-rs-track {
+  flex: 1;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--nv-sub);
+  border: 1px solid var(--nv-line);
+  overflow: hidden;
+}
+.nv-rs-fill { display: block; height: 100%; border-radius: 999px; background: var(--nv-muted); }
+.nv-rs-fill.is-hot { background: var(--hud-acc); }
+.nv-rs-note { margin-top: 14px; font-size: 18px; color: var(--nv-muted); }

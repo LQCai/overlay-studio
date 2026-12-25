@@ -27,12 +27,16 @@
     "hash": "2bce8c76cd90",
     "file": "src\\effects\\hud\\EntityChips.tsx"
   },
+  "era-stamp": {
+    "hash": "15c492f026f0",
+    "file": "src\\effects\\hud\\narrative\\EraStamp.tsx"
+  },
   "feed-miss": {
     "hash": "4ac8017e73ce",
     "file": "src\\effects\\hud\\FeedMiss.tsx"
   },
   "focus-card": {
-    "hash": "e1f7f4ddf78b",
+    "hash": "79924665a934",
     "file": "src\\effects\\hud\\FocusCard.tsx"
   },
   "growth-bars": {
@@ -98,6 +102,14 @@
   "ring-metric": {
     "hash": "6f3638292a4f",
     "file": "src\\effects\\hud\\RingMetric.tsx"
+  },
+  "risk-scan": {
+    "hash": "280a8f23144e",
+    "file": "src\\effects\\hud\\narrative\\RiskScan.tsx"
+  },
+  "risk-tier": {
+    "hash": "1a6be1642ef9",
+    "file": "src\\effects\\hud\\narrative\\RiskTier.tsx"
   },
   "search-miss": {
     "hash": "d867e1460201",

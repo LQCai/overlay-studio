@@ -15,6 +15,8 @@ export type Control =
       unit?: string;
     }
   | { key: string; label: string; type: "text" }
+  /** 图片列表:多选上传后写成路径列表(| 或换行分隔) */
+  | { key: string; label: string; type: "images" }
   | {
       key: string;
       label: string;

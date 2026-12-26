@@ -186,6 +186,91 @@ function MediaRow({
   );
 }
 
+/** 图片列表控件:多选文件 → 逐个上传进 public/demo/ → 路径列表写回参数(可单张删除) */
+function ImagesRow({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: unknown;
+  onChange: (v: unknown) => void;
+}) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [progress, setProgress] = useState<string | null>(null);
+  const paths = String(value ?? "")
+    .split(/\||\n/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const pick = async (files: File[]) => {
+    if (!files.length) return;
+    const added: string[] = [];
+    try {
+      for (let i = 0; i < files.length; i++) {
+        setProgress(`⏳ 上传中 ${i + 1}/${files.length}…`);
+        const res = await fetch(`/api/upload-demo?name=${encodeURIComponent(files[i].name)}`, {
+          method: "POST",
+          body: files[i],
+        });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || "上传失败");
+        added.push(data.src);
+      }
+    } catch (e) {
+      alert(`❌ 上传失败:${uploadErrText(e)}`);
+    } finally {
+      setProgress(null);
+      // 中途失败时已经传成功的几张照样留下,不用重传一遍
+      if (added.length) onChange([...paths, ...added].join("\n"));
+    }
+  };
+  return (
+    <div className="ctrl">
+      <div className="ctrl-head">
+        <span>{label}</span>
+        <span className="ctrl-val">{paths.length} 张</span>
+      </div>
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        multiple
+        style={{ display: "none" }}
+        onChange={(e) => {
+          const files = Array.from(e.target.files ?? []);
+          if (fileRef.current) fileRef.current.value = "";
+          void pick(files);
+        }}
+      />
+      <div className="video-row">
+        <button className="video-btn" disabled={progress !== null} onClick={() => fileRef.current?.click()}>
+          {progress ?? "📁 批量选图(可多选)"}
+        </button>
+        {paths.length > 0 && (
+          <button className="video-btn video-btn--clear" onClick={() => onChange("")}>
+            ✕ 清空
+          </button>
+        )}
+      </div>
+      {paths.length > 0 && (
+        <div className="img-grid">
+          {paths.map((src, i) => (
+            <button
+              key={`${src}-${i}`}
+              className="img-thumb"
+              title="删除这张"
+              onClick={() => onChange(paths.filter((_, j) => j !== i).join("\n"))}
+            >
+              <img src={src} alt="" />
+              <i>✕</i>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ControlRow({
   control,
   value,
@@ -365,6 +450,15 @@ function renderControl(
       </div>
     );
   }
+  if (c.type === "images")
+    return (
+      <ImagesRow
+        key={c.key}
+        label={c.label}
+        value={params[c.key]}
+        onChange={(v) => onChange(c.key, v)}
+      />
+    );
   if (c.key === "camSrc")
     return (
       <MediaRow

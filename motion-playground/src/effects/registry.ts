@@ -41,6 +41,7 @@ import { pixelPickerDef } from "./hud/narrative/PixelPicker";
 import { pixelBarsDef } from "./hud/narrative/PixelBars";
 import { pixelVerdictDef } from "./hud/narrative/PixelVerdict";
 import { shotWallDef } from "./hud/narrative/ShotWall";
+import { imageBarrageDef } from "./hud/narrative/ImageBarrage";
 import { decodeBadgeDef } from "./hud/narrative/DecodeBadge";
 import { nodeTimelineDef } from "./hud/narrative/NodeTimeline";
 import { terminalFormulaDef } from "./hud/narrative/TerminalFormula";
@@ -117,7 +118,7 @@ export const EFFECT_GROUPS: EffectGroup[] = [
   {
     /* 一堆素材铺满屏:开场「看这一堆」 */
     title: "素材墙",
-    effects: [shotWallDef],
+    effects: [shotWallDef, imageBarrageDef],
   },
   {
     /* 揭晓:名字/关键词从乱码里解出来 */

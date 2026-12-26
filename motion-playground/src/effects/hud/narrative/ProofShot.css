@@ -1,0 +1,90 @@
+/* ── proof-shot 证据截图 ── */
+.nv-pf-plate {
+  position: relative;
+  overflow: hidden;
+  background: var(--nv-plate);
+  border: 1px solid var(--nv-line);
+  border-radius: 22px;
+  box-shadow: var(--nv-shadow);
+}
+/* 截图满幅贴边(窗口感),所以宽度参数就是图框宽度,高亮框坐标不用再扣内边距 */
+.nv-pf-head { padding: 22px 26px 16px; }
+.nv-pf-title {
+  margin: 2px 0 0;
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.nv-pf-frame {
+  border-top: 1px solid var(--nv-line);
+  border-bottom: 1px solid var(--nv-line);
+  background: var(--nv-sub);
+}
+.nv-pf-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--nv-plate-solid);
+  border-bottom: 1px solid var(--nv-line);
+}
+.nv-pf-bar i {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--nv-faint);
+}
+.nv-pf-url {
+  margin-left: 10px;
+  padding: 3px 14px;
+  border-radius: 999px;
+  background: var(--nv-sub);
+  font-family: var(--nv-mono);
+  font-size: 15px;
+  color: var(--nv-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.nv-pf-view { position: relative; overflow: hidden; }
+.nv-pf-zoom { position: absolute; inset: 0; }
+.nv-pf-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.nv-pf-img.is-contain { object-fit: contain; }
+.nv-pf-ph { position: absolute; inset: 18px; }
+.nv-pf-spot {
+  position: absolute;
+  border: 3px solid var(--hud-acc);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--hud-acc) 12%, transparent);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35), 0 0 26px color-mix(in srgb, var(--hud-acc) 55%, transparent);
+  cursor: grab;
+}
+.nv-pf-tag {
+  position: absolute;
+  left: -3px;
+  top: -3px;
+  padding: 4px 12px;
+  border-radius: 8px 0 8px 0;
+  background: var(--hud-acc);
+  color: #14110e;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  transform-origin: 0 0;
+}
+.nv-pf-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 26px 18px;
+}
+.nv-pf-cap { font-size: 24px; font-weight: 700; }
+.nv-pf-src {
+  font-family: var(--nv-mono);
+  font-size: 16px;
+  color: var(--nv-muted);
+  white-space: nowrap;
+}

@@ -49,6 +49,7 @@ import { outroFollowDef } from "./hud/narrative/OutroFollow";
 import { riskScanDef } from "./hud/narrative/RiskScan";
 import { riskTierDef } from "./hud/narrative/RiskTier";
 import { eraStampDef } from "./hud/narrative/EraStamp";
+import { proofShotDef } from "./hud/narrative/ProofShot";
 import { withBreath } from "./breath";
 
 /** 按用途分组:同组内是"同一类需求的可选项",挑一张用即可 */
@@ -66,7 +67,7 @@ export const EFFECT_GROUPS: EffectGroup[] = [
   {
     /* 证据实证:观点用真素材/真数字背书,语义可视化的核心 */
     title: "证据实证",
-    effects: [statProofDef],
+    effects: [statProofDef, proofShotDef],
   },
   {
     title: "数据指标",

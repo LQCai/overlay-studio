@@ -83,6 +83,10 @@
     "hash": "fda31239e365",
     "file": "src\\effects\\hud\\narrative\\PixelVerdict.tsx"
   },
+  "proof-shot": {
+    "hash": "e9d89572ad51",
+    "file": "src\\effects\\hud\\narrative\\ProofShot.tsx"
+  },
   "punch-pill": {
     "hash": "9c54343fc4ea",
     "file": "src\\effects\\hud\\PunchPill.tsx"
